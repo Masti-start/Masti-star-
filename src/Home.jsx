@@ -61,16 +61,16 @@ export default function Home({ me, done }) {
           loop
           autoPlay
           playsInline
-          className="h-full w-full object-cover opacity-35"
+          className="relative z-0 h-full w-full object-cover opacity-30"
         />
-        <div className="ms-scrim" />
+        <div className="ms-scrim z-10" />
       </div>
 
       {/* Real-time rocket & room invite banners (above header) */}
       <Banner me={me} join={join} />
 
       {/* Foreground application shell strictly layered above theme */}
-      <div className="relative z-10 flex min-h-dvh flex-col">
+      <div className="relative z-20 isolate flex min-h-dvh flex-col">
         <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0e0820]/85 backdrop-blur-xl">
           <div className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between gap-4 px-4">
             <button
