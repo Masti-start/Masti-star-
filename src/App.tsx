@@ -82,6 +82,8 @@ export default function App() {
   const [me, setMe] = useState<any>(undefined)
   const [error, setError] = useState('')
 
+  const [assetsReady, setAssetsReady] = useState(false)
+
   const load = async () => {
     const { data, error: err } = await db.rpc('my_profile').maybeSingle()
     setError(err?.message || '')
@@ -99,7 +101,19 @@ export default function App() {
   }, [session?.user?.id])
 
   useEffect(() => {
-    if (session) loadAssets()
+    if (!session) {
+      setAssetsReady(false)
+      return
+    }
+    let active = true
+    loadAssets()
+      .catch(console.warn)
+      .finally(() => {
+        if (active) setAssetsReady(true)
+      })
+    return () => {
+      active = false
+    }
   }, [session?.user?.id])
 
   if (!isSupabaseConfigured) {
@@ -112,7 +126,7 @@ export default function App() {
   }
   if (error) return <p className="p-6">{error}</p>
   if (session === null) return <Login />
-  if (!session || me === undefined) return <p className="p-6">Loading…</p>
+  if (!session || me === undefined || !assetsReady) return <p className="p-6">Loading…</p>
   if (!me) return <Onboarding done={load} />
   if (me.banned_until && new Date(me.banned_until) > new Date()) {
     return <p className="p-6">Your account is suspended</p>
