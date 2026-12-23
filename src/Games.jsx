@@ -1,5 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Dice5, Footprints, Disc3, Trophy, Rocket } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Dice5,
+  Disc3,
+  Footprints,
+  Rocket,
+  Trophy,
+} from 'lucide-react'
 import { db } from './supabase'
 import Game3D from './game3d/Game3D'
 
@@ -459,13 +469,19 @@ function Runner({ seed, over }) {
         ))}
       </div>
       <div className="grid grid-cols-4 gap-2">
-        {['left', 'up', 'down', 'right'].map(k => (
+        {[
+          ['left', 'Left', ArrowLeft],
+          ['up', 'Up', ArrowUp],
+          ['down', 'Down', ArrowDown],
+          ['right', 'Right', ArrowRight],
+        ].map(([k, label, Icon]) => (
           <button
             key={k}
-            className="btn-ghost min-h-[48px] capitalize"
+            className="btn-ghost min-h-[48px] flex-col gap-0.5 py-1.5 text-xs"
             onClick={() => press(k)}
           >
-            {k}
+            <Icon className="h-4 w-4 text-amber-300" />
+            <span>{label}</span>
           </button>
         ))}
       </div>

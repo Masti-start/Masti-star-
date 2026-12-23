@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Crown, Lock, Rocket, Send as SendIcon, Sparkles, Trophy, UserPlus, X } from 'lucide-react'
+import { Crown, Lock, MessageCircle, Rocket, Send as SendIcon, Sparkles, Trophy, UserPlus, X } from 'lucide-react'
 import Profile from './Profile'
 import { db } from './supabase'
 import { BADGES, badgeFor } from './assets'
@@ -92,7 +92,12 @@ export function RoomChat({ me, id }) {
       {msg && <p className="ms-status">{msg}</p>}
       <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
         {rows.length === 0 && (
-          <p className="py-4 text-center text-xs text-slate-400">No messages yet. Say hello!</p>
+          <div className="py-6 text-center">
+            <div className="ms-empty-icon mx-auto mb-2 h-11 w-11">
+              <MessageCircle className="h-5 w-5" />
+            </div>
+            <p className="text-xs text-white/60">No messages yet. Say hello!</p>
+          </div>
         )}
         {rows.map(r => (
           <div
@@ -122,9 +127,15 @@ export function WorldChat({ me, join, chat }) {
       </div>
       <div className="max-h-[48vh] space-y-2 overflow-y-auto pr-1">
         {visible.length === 0 && (
-          <p className="py-8 text-center text-sm text-slate-400">
-            Quiet right now. Share something with everyone.
-          </p>
+          <div className="ms-empty py-8">
+            <div className="ms-empty-icon">
+              <Sparkles className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="font-display text-sm font-bold text-white">Quiet right now</p>
+              <p className="mt-0.5 text-xs text-white/55">Share something with everyone live</p>
+            </div>
+          </div>
         )}
         {visible.map(r => (
           <div
@@ -340,27 +351,35 @@ export function Leaders() {
       <div className="grid gap-3 sm:grid-cols-1">
         {cards.map(([c, label, subtitle, Icon], idx) => {
           const w = rows.find(r => r.category === c)
+          const iconTone =
+            idx === 0
+              ? 'from-amber-300 via-yellow-400 to-amber-500 text-black'
+              : idx === 1
+                ? 'from-violet-400 to-fuchsia-500 text-white'
+                : 'from-rose-400 to-amber-400 text-black'
           return (
             <div
               key={c}
               style={{ animationDelay: `${idx * 70}ms` }}
               className="ms-card-interactive flex items-center gap-4 p-4 anim-fade-up"
             >
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ffd452] to-[#d97706] text-[#1f0738] shadow-[0_8px_20px_-6px_rgba(255,197,46,0.65)]">
+              <div
+                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${iconTone} shadow-lg`}
+              >
                 <Icon className="h-6 w-6" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-amber-200/80">{label}</p>
+                <p className="text-xs font-semibold text-amber-300/90">{label}</p>
                 <p className="truncate font-display text-lg font-bold text-white">
                   {w?.name || 'No winner yet'}
                 </p>
-                <p className="text-xs text-slate-400">{subtitle}</p>
+                <p className="text-xs text-white/55">{subtitle}</p>
               </div>
               {w?.avatar_url && (
                 <img
                   src={w.avatar_url}
                   alt={w.name || ''}
-                  className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-[#ffc52e]/70"
+                  className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-amber-400/75"
                 />
               )}
             </div>

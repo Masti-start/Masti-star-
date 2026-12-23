@@ -7,6 +7,7 @@ import {
   Coins,
   Gamepad2,
   Home as HomeIcon,
+  ImagePlus,
   MessageCircle,
   Mic,
   Plus,
@@ -70,17 +71,17 @@ export default function Home({ me, done }) {
 
       {/* Foreground application shell strictly layered above theme */}
       <div className="relative z-10 flex min-h-dvh flex-col">
-        <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0c041b]/80 backdrop-blur-2xl">
+        <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0e0820]/85 backdrop-blur-xl">
           <div className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between gap-4 px-4">
             <button
               aria-label="Open profile"
               onClick={() => setPage('Profile')}
-              className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-full pr-2 transition-transform duration-150 active:scale-95"
+              className="flex min-w-0 cursor-pointer items-center gap-2.5 rounded-full pr-2 transition-all duration-150 active:scale-95"
             >
               <img
                 src={me.avatar_url || '/logo.png'}
                 alt="My profile"
-                className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-[#ffc52e]/70"
+                className="h-9 w-9 shrink-0 rounded-full object-cover ring-2 ring-amber-400/75 shadow-sm shadow-amber-500/30"
               />
               <span className="hidden truncate font-display text-sm font-bold text-white sm:inline">
                 {me.name}
@@ -89,7 +90,7 @@ export default function Home({ me, done }) {
 
             <button
               onClick={() => setPage('Home')}
-              className="ms-gold-text cursor-pointer whitespace-nowrap font-display text-lg font-extrabold tracking-tight"
+              className="ms-gold-text cursor-pointer whitespace-nowrap font-display text-lg font-extrabold tracking-tight transition-opacity hover:opacity-90 active:scale-95"
             >
               Masti Star
             </button>
@@ -97,7 +98,7 @@ export default function Home({ me, done }) {
             <div className="flex shrink-0 items-center gap-2">
               <button
                 onClick={() => setPage('Wallet')}
-                className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-[#ffc52e]/25 bg-[#ffc52e]/10 px-3 py-1.5 font-mono text-xs font-semibold text-[#ffd452] tabular-nums transition-colors hover:bg-[#ffc52e]/20 sm:flex"
+                className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 font-mono text-xs font-semibold text-amber-300 tabular-nums transition-all duration-150 hover:bg-amber-400/20 active:scale-95 sm:flex"
               >
                 <Coins className="h-3.5 w-3.5" />
                 {Number(me.coins).toLocaleString('en-IN')}
@@ -108,13 +109,17 @@ export default function Home({ me, done }) {
                   enablePush().catch(console.warn)
                   setPage('Bell')
                 }}
-                className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border transition-all duration-150 active:scale-95 ${
+                className={`anim-bell relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border transition-all duration-150 active:scale-95 ${
                   page === 'Bell'
-                    ? 'border-[#ffc52e]/50 bg-[#ffc52e]/20 text-[#ffd452]'
-                    : 'border-white/[0.1] bg-white/[0.06] text-slate-100 hover:bg-white/[0.12]'
+                    ? 'border-amber-400/60 bg-amber-400/20 text-amber-300 shadow-md shadow-amber-500/20'
+                    : 'border-white/10 bg-white/[0.06] text-white hover:border-white/25 hover:bg-white/[0.12]'
                 }`}
               >
                 <BellIcon className="h-5 w-5" />
+                <span
+                  aria-hidden="true"
+                  className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-[#0e0820]"
+                />
               </button>
             </div>
           </div>
@@ -225,7 +230,7 @@ export default function Home({ me, done }) {
         )}
 
         {/* Fixed Luxury Bottom Navigation Bar */}
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.1] bg-[#0c041b]/90 pb-safe backdrop-blur-2xl">
+        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0e0820]/85 pb-safe backdrop-blur-xl">
           <div className="mx-auto grid h-16 max-w-2xl grid-cols-5 items-center px-2">
             {navItems.map(({ id, label, Icon }) => {
               const isPlus = id === '+'
@@ -236,9 +241,9 @@ export default function Home({ me, done }) {
                     key={id}
                     aria-label="Create"
                     onClick={() => setPlus(!plus)}
-                    className="mx-auto flex h-12 w-12 -translate-y-2 cursor-pointer items-center justify-center rounded-2xl bg-gradient-to-br from-[#ffd452] via-[#ffc52e] to-[#e11d8a] text-[#1f0738] shadow-[0_10px_24px_-6px_rgba(255,197,46,0.75)] transition-transform duration-150 hover:scale-105 active:scale-90"
+                    className="mx-auto flex h-13 w-13 -translate-y-3 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-black shadow-[0_10px_28px_-4px_rgba(251,191,36,0.75)] ring-4 ring-[#0e0820] transition-all duration-150 hover:scale-105 active:scale-95"
                   >
-                    <Plus className={`h-6 w-6 transition-transform duration-200 ${plus ? 'rotate-45' : ''}`} />
+                    <Plus className={`h-6 w-6 stroke-[2.5] transition-transform duration-200 ${plus ? 'rotate-45' : ''}`} />
                   </button>
                 )
               }
@@ -250,11 +255,17 @@ export default function Home({ me, done }) {
                     setPeer(undefined)
                     setPage(id)
                   }}
-                  className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl transition-all duration-150 active:scale-95 ${
-                    active ? 'text-[#ffd452]' : 'text-slate-400 hover:text-slate-100'
+                  className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl transition-all duration-150 active:scale-95 ${
+                    active ? 'text-amber-300' : 'text-white/55 hover:text-white'
                   }`}
                 >
-                  <Icon className={`h-5 w-5 transition-transform ${active ? 'scale-110' : ''}`} />
+                  <span
+                    className={`flex h-7 w-11 items-center justify-center rounded-full transition-all duration-150 ${
+                      active ? 'bg-amber-400/18 shadow-[0_0_16px_-4px_rgba(251,191,36,0.65)]' : ''
+                    }`}
+                  >
+                    <Icon className="h-[19px] w-[19px]" />
+                  </span>
                   <span className="text-[11px] font-semibold tracking-tight">{label}</span>
                 </button>
               )
@@ -285,23 +296,44 @@ function Compose({ story, close }) {
     }
   }
 
+  const preview = file ? URL.createObjectURL(file) : ''
+
   return (
     <div className="ms-glass space-y-4 p-5">
-      <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-        <h2 className="font-display text-lg font-bold text-white">
-          {story ? 'New Story' : 'New Post'}
-        </h2>
+      <div className="flex items-center justify-between border-b border-white/10 pb-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
+            {story ? <Sparkles className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
+          </div>
+          <h2 className="font-display text-lg font-bold text-white">
+            {story ? 'New Story' : 'New Post'}
+          </h2>
+        </div>
         <button className="btn-sm" onClick={close}>
           <ArrowLeft className="h-3.5 w-3.5" />
           Back
         </button>
       </div>
-      <label className="block space-y-1.5">
-        <span className="text-xs font-medium text-slate-300">Select photo</span>
+      <label className="ms-upload-zone flex-col justify-center py-6 text-center">
+        {preview ? (
+          <img
+            src={preview}
+            alt="Preview"
+            className="max-h-52 w-full rounded-xl object-contain"
+          />
+        ) : (
+          <div className="flex flex-col items-center gap-2">
+            <span className="ms-empty-icon h-12 w-12">
+              <ImagePlus className="h-5 w-5" />
+            </span>
+            <p className="font-display text-sm font-bold text-white">Tap to select photo</p>
+            <p className="text-xs text-white/55">JPG, PNG or WebP</p>
+          </div>
+        )}
         <input
           type="file"
           accept="image/*"
-          className="ms-file"
+          className="sr-only"
           onChange={e => setFile(e.target.files?.[0])}
         />
       </label>
@@ -363,15 +395,20 @@ function Stories() {
           className="fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center gap-3 bg-black/92 p-4 backdrop-blur-md anim-fade-in"
           onClick={() => setOpen(undefined)}
         >
+          <span className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white">
+            <X className="h-5 w-5" />
+          </span>
           <img
             src={open.image}
             alt="Story"
             className="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-2xl anim-scale-in"
           />
           {open.caption && (
-            <p className="max-w-md text-center text-sm font-medium text-white">{open.caption}</p>
+            <p className="max-w-md rounded-xl border border-white/10 bg-[#140d2b]/85 px-4 py-2 text-center text-sm font-medium text-white">
+              {open.caption}
+            </p>
           )}
-          <span className="text-xs font-medium text-slate-400">Tap anywhere to close</span>
+          <span className="text-xs font-medium text-white/55">Tap anywhere to close</span>
         </button>
       )}
     </div>
@@ -435,6 +472,14 @@ function Messages({ me, start }) {
           <h2 className="truncate font-display text-base font-bold text-white">{peer.name}</h2>
         </div>
         <div className="max-h-[52vh] space-y-2 overflow-y-auto pr-1">
+          {rows.filter(m => other(m)?.id === peer.id).length === 0 && (
+            <div className="py-10 text-center">
+              <div className="ms-empty-icon mx-auto mb-2 h-11 w-11">
+                <MessageCircle className="h-5 w-5" />
+              </div>
+              <p className="text-xs text-white/60">Say hello to start the conversation</p>
+            </div>
+          )}
           {rows
             .filter(m => other(m)?.id === peer.id)
             .map(m => {
@@ -444,8 +489,8 @@ function Messages({ me, start }) {
                   <p
                     className={`max-w-[82%] break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                       mine
-                        ? 'rounded-br-sm bg-gradient-to-r from-[#ffc52e] to-[#f59e0b] font-medium text-[#1f0738]'
-                        : 'rounded-bl-sm border border-white/[0.08] bg-white/[0.08] text-slate-100'
+                        ? 'rounded-br-sm bg-gradient-to-r from-amber-400 to-amber-500 font-medium text-black'
+                        : 'rounded-bl-sm border border-white/10 bg-white/[0.08] text-white'
                     }`}
                   >
                     {m.text}
@@ -496,7 +541,17 @@ function Messages({ me, start }) {
         ))}
       </div>
       {chats.length === 0 && (
-        <div className="ms-glass p-8 text-center text-sm text-slate-400">No messages yet</div>
+        <div className="ms-empty anim-fade-in">
+          <div className="ms-empty-icon">
+            <MessageCircle className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="font-display text-sm font-bold text-white">No messages yet</p>
+            <p className="mt-0.5 text-xs text-white/55">
+              Connect with friends in rooms or World Chat
+            </p>
+          </div>
+        </div>
       )}
       <div className="space-y-2">
         {chats.map(m => (
@@ -543,14 +598,27 @@ function Bell({ join }) {
         {msg}
       </p>
       {rows.length === 0 && (
-        <div className="ms-glass p-8 text-center text-sm text-slate-400">
-          You&apos;re all caught up
+        <div className="ms-empty anim-fade-in">
+          <div className="ms-empty-icon">
+            <BellIcon className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="font-display text-sm font-bold text-white">You&apos;re all caught up</p>
+            <p className="mt-0.5 text-xs text-white/55">
+              New invites, follows, and alerts appear here
+            </p>
+          </div>
         </div>
       )}
       <div className="space-y-2">
         {rows.map(n => (
           <div key={n.id} className="ms-glass space-y-2.5 p-4">
-            <p className="text-sm leading-relaxed text-slate-100">{n.text}</p>
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/12 text-amber-300">
+                <BellIcon className="h-4 w-4" />
+              </div>
+              <p className="flex-1 pt-1 text-sm leading-relaxed text-white">{n.text}</p>
+            </div>
             <div className="flex flex-wrap gap-2">
               {n.room_id && (
                 <button className="btn-gold-sm" onClick={() => join(n.room_id)}>

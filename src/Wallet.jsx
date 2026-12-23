@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Coins, Crown, Gift, Handshake, HelpCircle, Send, Sparkles } from 'lucide-react'
+import { Coins, Crown, Film, Gift, Handshake, HelpCircle, Image, Paperclip, Send, Sparkles, UserRound } from 'lucide-react'
 import { db } from './supabase'
 import { url } from './media'
 import { Unlocks } from './social'
@@ -297,12 +297,40 @@ export default function Wallet({ me, done }) {
                   <Unlocks me={me} done={done} />
                 </div>
               ),
-              Banner: <p className="py-6 text-center text-sm text-slate-400">No banners yet</p>,
-              Avatar: <p className="py-6 text-center text-sm text-slate-400">No avatars yet</p>,
+              Banner: (
+                <div className="ms-empty">
+                  <div className="ms-empty-icon">
+                    <Image className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="font-display text-sm font-bold text-white">No banners yet</p>
+                    <p className="mt-0.5 text-xs text-white/55">VIP banners unlock with active plans</p>
+                  </div>
+                </div>
+              ),
+              Avatar: (
+                <div className="ms-empty">
+                  <div className="ms-empty-icon">
+                    <UserRound className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="font-display text-sm font-bold text-white">No avatars yet</p>
+                    <p className="mt-0.5 text-xs text-white/55">Custom avatar packs appear here</p>
+                  </div>
+                </div>
+              ),
               Animation: (
-                <p className="py-6 text-center text-sm text-slate-400">
-                  Entry animations are equipped from the Frame tab.
-                </p>
+                <div className="ms-empty">
+                  <div className="ms-empty-icon">
+                    <Film className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="font-display text-sm font-bold text-white">Entry Animations</p>
+                    <p className="mt-0.5 text-xs text-white/55">
+                      Equip your entry effects from the Frame tab
+                    </p>
+                  </div>
+                </div>
               ),
             }}
           </Assets>
@@ -408,12 +436,20 @@ function Help({ me }) {
         </span>
       </div>
       <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+        {rows.length === 0 && (
+          <div className="py-8 text-center">
+            <div className="ms-empty-icon mx-auto mb-2 h-11 w-11">
+              <HelpCircle className="h-5 w-5" />
+            </div>
+            <p className="text-xs text-white/60">Send a message below to reach support</p>
+          </div>
+        )}
         {rows.map(r => (
           <div
             key={r.id}
-            className="rounded-xl border border-white/[0.07] bg-white/[0.05] px-3.5 py-2.5 text-sm text-slate-100"
+            className="rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5 text-sm text-white"
           >
-            <span className="font-display font-bold text-[#ffd452]">{r.name}:</span> {r.text}
+            <span className="font-display font-bold text-amber-300">{r.name}:</span> {r.text}
             {r.src && (
               <img
                 src={r.src}
@@ -430,12 +466,20 @@ function Help({ me }) {
         value={text}
         onChange={e => setText(e.target.value)}
       />
-      <input
-        type="file"
-        accept="image/*"
-        className="ms-file"
-        onChange={e => setFile(e.target.files?.[0])}
-      />
+      <label className="ms-upload-zone">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-amber-300">
+          <Paperclip className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-white/75">
+          {file ? file.name : 'Attach screenshot (optional)'}
+        </span>
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={e => setFile(e.target.files?.[0])}
+        />
+      </label>
       <button className="btn" disabled={!text && !file} onClick={send}>
         <Send className="h-4 w-4" />
         Send

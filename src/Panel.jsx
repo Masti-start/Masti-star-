@@ -1,13 +1,22 @@
 import React, { useEffect, useState } from 'react'
 import {
+  AlertTriangle,
   CheckCircle2,
   Coins,
+  FileText,
+  Handshake,
+  Headphones,
   LogOut,
   Megaphone,
+  Palette,
+  Paperclip,
   Send,
   ShieldCheck,
   Trash2,
+  Trophy,
   Upload,
+  UserCog,
+  Users as UsersIcon,
 } from 'lucide-react'
 import { db } from './supabase'
 import { BADGES } from './assets'
@@ -59,18 +68,34 @@ export default function Panel({ me }) {
 
         <main className="mx-auto w-full max-w-4xl flex-1 space-y-4 p-4 pb-12">
           <nav className="ms-tabs">
-            {tabs.map(t => (
-              <button
-                key={t}
-                className={`ms-tab shrink-0 flex-none px-4 ${t === tab ? 'ms-tab-active' : ''}`}
-                onClick={() => {
-                  setTab(t)
-                  setMsg('')
-                }}
-              >
-                {t}
-              </button>
-            ))}
+            {tabs.map(t => {
+              const TabIcon = {
+                Users: UsersIcon,
+                Support: Headphones,
+                Reports: AlertTriangle,
+                Pay: Coins,
+                Staff: UserCog,
+                Log: FileText,
+                Partners: Handshake,
+                Leaders: Trophy,
+                Theme: Palette,
+              }[t]
+              return (
+                <button
+                  key={t}
+                  className={`ms-tab flex flex-none shrink-0 items-center justify-center gap-1.5 px-3.5 ${
+                    t === tab ? 'ms-tab-active' : ''
+                  }`}
+                  onClick={() => {
+                    setTab(t)
+                    setMsg('')
+                  }}
+                >
+                  {TabIcon && <TabIcon className="h-3.5 w-3.5" />}
+                  {t}
+                </button>
+              )
+            })}
           </nav>
 
           <p role="status" className={msg === 'Done' || msg === 'Uploaded' ? 'ms-status' : 'ms-alert'}>
@@ -95,7 +120,15 @@ function People({ cat, rpc }) {
   return (
     <div className="space-y-3">
       {rows.length === 0 && (
-        <div className="ms-glass p-8 text-center text-sm text-slate-400">No users here</div>
+        <div className="ms-empty anim-fade-in">
+          <div className="ms-empty-icon">
+            <UsersIcon className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="font-display text-sm font-bold text-white">No users in {cat}</p>
+            <p className="mt-0.5 text-xs text-white/55">Try selecting a different category above</p>
+          </div>
+        </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         {rows.map(r => (
@@ -214,7 +247,14 @@ function Support({ me, say }) {
     <div className="grid gap-4 lg:grid-cols-5">
       <div className="ms-glass space-y-2 p-4 lg:col-span-2">
         <h2 className="font-display text-sm font-bold text-white">Support Inbox</h2>
-        {chats.length === 0 && <p className="py-4 text-xs text-slate-400">No support tickets yet</p>}
+        {chats.length === 0 && (
+          <div className="py-8 text-center">
+            <div className="ms-empty-icon mx-auto mb-2 h-11 w-11">
+              <Headphones className="h-5 w-5" />
+            </div>
+            <p className="text-xs text-white/60">No support tickets yet</p>
+          </div>
+        )}
         {chats.map(c => (
           <button
             key={c.user_id}
@@ -267,22 +307,34 @@ function Support({ me, say }) {
               value={text}
               onChange={e => setText(e.target.value)}
             />
-            <input
-              key={rows.length}
-              type="file"
-              accept="image/*"
-              className="ms-file"
-              onChange={e => setFile(e.target.files?.[0])}
-            />
+            <label className="ms-upload-zone">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-amber-300">
+                <Paperclip className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-xs font-medium text-white/75">
+                {file ? file.name : 'Attach image (optional)'}
+              </span>
+              <input
+                key={rows.length}
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={e => setFile(e.target.files?.[0])}
+              />
+            </label>
             <button className="btn" disabled={!text && !file} onClick={send}>
               <Send className="h-4 w-4" />
               Send reply
             </button>
           </>
         ) : (
-          <p className="py-12 text-center text-sm text-slate-400">
-            Select a conversation to reply
-          </p>
+          <div className="py-14 text-center">
+            <div className="ms-empty-icon mx-auto mb-3">
+              <Headphones className="h-6 w-6" />
+            </div>
+            <p className="font-display text-sm font-bold text-white">No ticket selected</p>
+            <p className="mt-0.5 text-xs text-white/55">Select a conversation to reply</p>
+          </div>
         )}
       </div>
     </div>
@@ -366,7 +418,15 @@ function Reports({ rpc }) {
 
       <div className="space-y-3">
         {rows.length === 0 && (
-          <div className="ms-glass p-8 text-center text-sm text-slate-400">No reports</div>
+          <div className="ms-empty anim-fade-in">
+            <div className="ms-empty-icon">
+              <ShieldCheck className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="font-display text-sm font-bold text-white">No active reports</p>
+              <p className="mt-0.5 text-xs text-white/55">Reported users and content appear here</p>
+            </div>
+          </div>
         )}
         {rows.map(r => (
           <div key={r.id} className="ms-glass space-y-2.5 p-4">
@@ -530,7 +590,13 @@ function Log({ rpc }) {
       </div>
       <div className="ms-glass divide-y divide-white/[0.07]">
         {rows.length === 0 && (
-          <p className="p-8 text-center text-sm text-slate-400">No payouts in this range</p>
+          <div className="flex flex-col items-center gap-2 p-10 text-center">
+            <div className="ms-empty-icon">
+              <FileText className="h-6 w-6" />
+            </div>
+            <p className="font-display text-sm font-bold text-white">No payouts found</p>
+            <p className="text-xs text-white/55">Try adjusting the date range above</p>
+          </div>
         )}
         {rows.map((r, i) => (
           <div key={i} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
@@ -651,12 +717,18 @@ function Theme({ rpc, say }) {
             </button>
           ))}
         </div>
-        <label className="block space-y-1.5 pt-2">
-          <span className="text-xs font-medium text-slate-300">Upload a new .mp4 theme</span>
+        <label className="ms-upload-zone">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
+            <Upload className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-xs font-bold text-white">Upload new .mp4 theme</p>
+            <p className="text-[11px] text-white/55">Applied globally in the background layer</p>
+          </div>
           <input
             type="file"
             accept="video/mp4"
-            className="ms-file"
+            className="sr-only"
             onChange={e => e.target.files?.[0] && upload(e.target.files[0])}
           />
         </label>

@@ -2,13 +2,19 @@ import React, { useEffect, useState } from 'react'
 import {
   ArrowLeft,
   Award,
+  Ban,
+  Camera,
   Copy,
   ExternalLink,
+  Flag,
   Heart,
+  ImagePlus,
   Lock,
   LogOut,
   MessageSquare,
   Pencil,
+  ShieldOff,
+  UserPlus,
 } from 'lucide-react'
 import { Country, State } from 'country-state-city'
 import { db } from './supabase'
@@ -261,7 +267,8 @@ export default function Profile({ me, id, close, chat, done }) {
                   disabled={p.follow != null}
                   onClick={() => run(db.from('follows').insert({ followee: id }))}
                 >
-                  {p.follow == null ? 'Follow +' : p.follow ? 'Following' : 'Requested'}
+                  <UserPlus className="h-3.5 w-3.5" />
+                  {p.follow == null ? 'Follow' : p.follow ? 'Following' : 'Requested'}
                 </button>
                 {!p.locked && chat && (
                   <button className="btn-sm" onClick={() => chat(p)}>
@@ -270,15 +277,18 @@ export default function Profile({ me, id, close, chat, done }) {
                   </button>
                 )}
                 <button className="btn-sm" onClick={() => setReportOpen(v => !v)}>
+                  <Flag className="h-3.5 w-3.5" />
                   Report
                 </button>
                 <button className="btn-sm" onClick={() => setBlockConfirm(v => !v)}>
+                  <Ban className="h-3.5 w-3.5" />
                   Block
                 </button>
                 <button
                   className="btn-sm"
                   onClick={() => run(db.from('blocks').delete().eq('blocked', id))}
                 >
+                  <ShieldOff className="h-3.5 w-3.5" />
                   Unblock
                 </button>
               </div>
@@ -332,6 +342,19 @@ export default function Profile({ me, id, close, chat, done }) {
       </p>
 
       {/* Posts Grid */}
+      {posts.length === 0 && !p.locked && (
+        <div className="ms-empty anim-fade-in">
+          <div className="ms-empty-icon">
+            <ImagePlus className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="font-display text-sm font-bold text-white">No posts yet</p>
+            <p className="mt-0.5 text-xs text-white/55">
+              {own ? 'Tap + below to share your first moment' : 'This profile has no posts yet'}
+            </p>
+          </div>
+        </div>
+      )}
       {posts.length > 0 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {posts.map(x => {
@@ -477,15 +500,25 @@ function Edit({ me, close }) {
 
   return (
     <div className="ms-glass space-y-4 p-5 anim-fade-up">
-      <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+      <div className="flex items-center justify-between border-b border-white/10 pb-3">
         <h2 className="font-display text-lg font-bold text-white">Edit profile</h2>
         <button className="btn-sm" onClick={close}>
           Cancel
         </button>
       </div>
-      <label className="block space-y-1.5">
-        <span className="text-xs font-medium text-slate-300">Profile photo</span>
-        <input type="file" accept="image/*" className="ms-file" onChange={pic('avatar_url')} />
+      <label className="group mx-auto flex w-fit cursor-pointer flex-col items-center gap-2 py-1">
+        <span className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400/60 bg-[#0b071d]/80 shadow-lg shadow-amber-500/20 transition-transform duration-150 group-hover:scale-105 group-active:scale-95">
+          <img
+            src={f.avatar_url || '/logo.png'}
+            alt="Profile avatar"
+            className="h-full w-full object-cover"
+          />
+          <span className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-black shadow-md">
+            <Camera className="h-3.5 w-3.5" />
+          </span>
+        </span>
+        <span className="text-xs font-semibold text-amber-300">Change profile photo</span>
+        <input type="file" accept="image/*" className="sr-only" onChange={pic('avatar_url')} />
       </label>
       <input {...bind('name')} aria-label="Name" placeholder="Display name" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -522,27 +555,39 @@ function Edit({ me, close }) {
           ))}
         </select>
       </div>
-      <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 py-3 text-sm text-slate-100">
-        <span className="font-medium">Private account</span>
+      <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white transition-colors hover:bg-white/[0.08]">
+        <span className="flex items-center gap-2 font-medium">
+          <Lock className="h-4 w-4 text-amber-400" />
+          Private account
+        </span>
         <input
           type="checkbox"
           checked={f.is_private}
           onChange={e => set({ ...f, is_private: e.target.checked })}
-          className="h-4 w-4 accent-[#ffc52e]"
+          className="h-4 w-4 accent-amber-400"
         />
       </label>
       {isVip ? (
         <div className="space-y-3">
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-amber-200">VIP Banner</span>
-            <input type="file" accept="image/*" className="ms-file" onChange={pic('banner_url')} />
+          <label className="ms-upload-zone">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
+              <ImagePlus className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-sm font-bold text-amber-200">VIP Profile Banner</p>
+              <p className="truncate text-xs text-white/55">
+                {f.banner_url ? 'Tap to replace banner image' : 'Tap to upload a wide cover photo'}
+              </p>
+            </div>
+            <input type="file" accept="image/*" className="sr-only" onChange={pic('banner_url')} />
           </label>
           <input {...bind('link')} placeholder="https://your-link" />
         </div>
       ) : (
-        <p className="rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-xs text-slate-400">
-          Banner and custom link unlock with active VIP
-        </p>
+        <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs text-white/60">
+          <Lock className="h-4 w-4 shrink-0 text-amber-400/80" />
+          <span>Banner and custom link unlock with active VIP</span>
+        </div>
       )}
       <div className="grid grid-cols-2 gap-2.5">
         <button className="btn" onClick={save}>

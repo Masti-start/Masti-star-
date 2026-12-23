@@ -36,9 +36,9 @@ function StageShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="ms-stage flex items-center justify-center p-4 sm:p-6">
       <div className="ms-ambient">
-        <div className="anim-glow pointer-events-none absolute -top-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-violet-600/30 blur-[90px]" />
-        <div className="anim-glow pointer-events-none absolute -bottom-24 right-[-10%] h-72 w-72 rounded-full bg-amber-500/20 blur-[90px]" />
-        <div className="pointer-events-none absolute bottom-1/3 left-[-8%] h-64 w-64 rounded-full bg-fuchsia-600/15 blur-[85px]" />
+        <div className="anim-glow pointer-events-none absolute -top-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-violet-600/30 blur-[96px]" />
+        <div className="anim-glow pointer-events-none absolute -bottom-24 right-[-10%] h-72 w-72 rounded-full bg-amber-400/20 blur-[96px]" />
+        <div className="pointer-events-none absolute bottom-1/3 left-[-8%] h-64 w-64 rounded-full bg-purple-600/15 blur-[88px]" />
       </div>
       <div className="relative z-10 w-full">{children}</div>
     </div>
@@ -82,17 +82,17 @@ function Login() {
       <main className="mx-auto w-full max-w-md space-y-6 anim-fade-up">
         <div className="space-y-2 text-center">
           <div className="relative mx-auto w-fit">
-            <div className="anim-glow pointer-events-none absolute inset-2 rounded-full bg-[#ffc52e]/25 blur-2xl" />
+            <div className="anim-glow pointer-events-none absolute inset-2 rounded-full bg-amber-400/25 blur-2xl" />
             <img
               src="/logo.png"
               alt="Masti Star"
-              className="anim-float relative mx-auto w-44 drop-shadow-[0_12px_28px_rgba(255,197,46,0.3)] sm:w-52"
+              className="anim-float relative mx-auto w-44 drop-shadow-[0_12px_28px_rgba(251,191,36,0.32)] sm:w-52"
             />
           </div>
           <h1 className="ms-gold-text font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
             Live Voice, Royal Vibes
           </h1>
-          <p className="mx-auto max-w-xs text-sm leading-relaxed text-slate-300/90">
+          <p className="mx-auto max-w-xs text-sm leading-relaxed text-white/65">
             Join audio rooms, gift your favorite hosts, and rise to the top of the leaderboard.
           </p>
         </div>
@@ -100,12 +100,12 @@ function Login() {
         <section className="ms-glass-strong space-y-4 p-6 sm:p-7 anim-scale-in">
           <div className="space-y-1 text-center">
             <h2 className="font-display text-xl font-bold text-white">Welcome to Masti Star</h2>
-            <p className="text-xs text-slate-400">Sign in or create your account in seconds</p>
+            <p className="text-xs text-white/60">Sign in or create your account in seconds</p>
           </div>
 
           {!isNative && (
             <button
-              className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-white/20 bg-white px-4 py-3 font-display text-sm font-bold text-[#140829] shadow-[0_10px_28px_-10px_rgba(255,255,255,0.45)] transition-all duration-150 ease-out hover:bg-slate-100 active:scale-[0.97]"
+              className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-white/20 bg-white px-4 py-3 font-display text-sm font-bold text-[#130c2e] shadow-lg shadow-white/15 transition-all duration-150 ease-out hover:bg-slate-100 active:scale-95"
               onClick={() =>
                 db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } })
               }
@@ -118,14 +118,14 @@ function Login() {
           {!isNative && (
             <div className="flex items-center gap-3">
               <span className="h-px flex-1 bg-white/10" />
-              <span className="text-xs font-medium text-slate-400">or use email</span>
+              <span className="text-xs font-medium text-white/50">or use email</span>
               <span className="h-px flex-1 bg-white/10" />
             </div>
           )}
 
           <div className="space-y-3">
             <div className="relative">
-              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
               <input
                 className="field pl-10"
                 type="email"
@@ -137,7 +137,7 @@ function Login() {
 
             {sent && (
               <div className="relative anim-fade-up">
-                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#ffc52e]" />
+                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-400" />
                 <input
                   className="field pl-10 text-center font-mono text-base font-semibold tracking-[0.45em] tabular-nums"
                   inputMode="numeric"
@@ -162,7 +162,7 @@ function Login() {
           </p>
         </section>
 
-        <p className="text-center text-xs text-slate-400/80">
+        <p className="text-center text-xs text-white/50">
           Fast, passwordless sign-in · Secure rooms &amp; instant gifting
         </p>
       </main>
@@ -175,15 +175,15 @@ function LoadingView() {
     <StageShell>
       <div className="mx-auto flex max-w-xs flex-col items-center space-y-5 text-center anim-fade-in">
         <div className="relative">
-          <div className="anim-glow pointer-events-none absolute inset-0 rounded-full bg-[#ffc52e]/25 blur-xl" />
+          <div className="anim-glow pointer-events-none absolute inset-0 rounded-full bg-amber-400/25 blur-xl" />
           <img src="/logo.png" alt="Masti Star" className="relative w-32" />
         </div>
         <div className="w-full space-y-2.5">
           <div className="ms-skeleton mx-auto h-3 w-40" />
           <div className="ms-skeleton h-12 w-full" />
         </div>
-        <p className="flex items-center gap-2 text-xs font-medium text-slate-300">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#ffc52e]" />
+        <p className="flex items-center gap-2 text-xs font-medium text-white/70">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
           Loading Masti Star…
         </p>
       </div>

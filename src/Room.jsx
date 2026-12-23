@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
+  Ban,
   Gift,
   LogOut,
   Mic,
   MicOff,
   Rocket,
   UserPlus,
+  UserX,
   Volume2,
   VolumeX,
   X,
@@ -327,22 +329,26 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
               Follow
             </button>
             {owner &&
-              ['mute', 'kick', 'ban'].map(a => (
-                <button
-                  key={a}
-                  className={
-                    a === 'ban'
-                      ? 'btn-danger min-h-[36px] rounded-lg px-3 py-1.5 text-xs capitalize'
-                      : 'btn-sm capitalize'
-                  }
-                  onClick={() => {
-                    act(a, null, pick.user_id)
-                    setPick(undefined)
-                  }}
-                >
-                  {a}
-                </button>
-              ))}
+              ['mute', 'kick', 'ban'].map(a => {
+                const ModIcon = a === 'mute' ? MicOff : a === 'kick' ? UserX : Ban
+                return (
+                  <button
+                    key={a}
+                    className={
+                      a === 'ban'
+                        ? 'btn-danger min-h-[36px] rounded-xl px-3 py-1.5 text-xs capitalize'
+                        : 'btn-sm capitalize'
+                    }
+                    onClick={() => {
+                      act(a, null, pick.user_id)
+                      setPick(undefined)
+                    }}
+                  >
+                    <ModIcon className="h-3.5 w-3.5" />
+                    {a}
+                  </button>
+                )
+              })}
           </div>
         </div>
       )}

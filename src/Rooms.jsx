@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Eye, Lock, Mic, Plus, Search } from 'lucide-react'
+import { Eye, Hash, KeyRound, Lock, Mic, Plus, Search, Users } from 'lucide-react'
 import { db } from './supabase'
 import Room from './Room'
 
@@ -63,18 +63,22 @@ export default function Rooms({ me, jump }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <input
-            className="field font-mono tracking-wider tabular-nums"
-            inputMode="numeric"
-            placeholder="Room ID"
-            value={q}
-            onChange={e => setQ(e.target.value.replace(/\D/g, '').slice(0, 7))}
-          />
+          <div className="relative flex-1">
+            <Hash className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
+            <input
+              className="field pl-10 font-mono tracking-wider tabular-nums"
+              inputMode="numeric"
+              placeholder="Room ID"
+              value={q}
+              onChange={e => setQ(e.target.value.replace(/\D/g, '').slice(0, 7))}
+            />
+          </div>
           <button
             className="btn w-auto shrink-0 whitespace-nowrap px-5"
             disabled={q.length < 5}
             onClick={() => search()}
           >
+            <Search className="h-4 w-4" />
             Search
           </button>
         </div>
@@ -139,15 +143,21 @@ export default function Rooms({ me, jump }) {
           value={name}
           onChange={e => setName(e.target.value)}
         />
-        <input
-          className="field"
-          type="password"
-          placeholder="Password (leave empty for public)"
-          value={newPass}
-          onChange={e => setNewPass(e.target.value)}
-        />
+        <div className="relative">
+          <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
+          <input
+            className="field pl-10"
+            type="password"
+            placeholder="Password (leave empty for public)"
+            value={newPass}
+            onChange={e => setNewPass(e.target.value)}
+          />
+        </div>
         <label className="block space-y-1.5">
-          <span className="text-xs font-medium text-slate-300">Member invite access</span>
+          <span className="flex items-center gap-1.5 text-xs font-medium text-white/70">
+            <Users className="h-3.5 w-3.5 text-amber-300" />
+            Member invite access
+          </span>
           <select
             className="field"
             value={invites ? 'yes' : 'no'}
