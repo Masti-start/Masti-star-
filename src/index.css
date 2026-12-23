@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+@layer components {
+  .field {
+    @apply w-full rounded-xl bg-white/10 px-4 py-3 text-white [color-scheme:dark] [&>option]:text-black;
+  }
+  .btn {
+    @apply w-full rounded-xl bg-[#ffc52e] py-3 font-semibold text-[#2a0a45] disabled:opacity-50;
+  }
+}

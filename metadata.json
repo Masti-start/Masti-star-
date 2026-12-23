@@ -1,0 +1,6 @@
+{
+  "name": "Masti Star",
+  "description": "Social audio rooms, gifting, VIP plans, mini-games, and real-time chat powered by Supabase, LiveKit, Firebase, and Razorpay.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
