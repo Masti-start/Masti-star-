@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { Volume2 } from 'lucide-react'
 import { PATHS } from './assets'
 import { db } from './supabase'
 
@@ -42,7 +43,7 @@ export const Frame = ({ badge }) =>
       autoPlay
       playsInline
       preload="metadata"
-      className="pointer-events-none absolute inset-0 h-full w-full scale-[1.35] object-cover mix-blend-screen"
+      className="pointer-events-none absolute inset-0 z-10 h-full w-full scale-[1.35] object-cover mix-blend-screen"
     />
   ) : null
 
@@ -58,7 +59,7 @@ export function Overlay({ src, muted, done }) {
   }, [src])
   if (!src) return null
   return (
-    <div className="pointer-events-none fixed inset-0 z-50">
+    <div className="pointer-events-none fixed inset-0 z-[60] flex items-center justify-center anim-fade-in">
       <video
         ref={v}
         src={src}
@@ -72,12 +73,13 @@ export function Overlay({ src, muted, done }) {
       />
       {blocked && (
         <button
-          className="btn pointer-events-auto absolute bottom-24"
+          className="btn pointer-events-auto fixed bottom-28 left-1/2 w-auto -translate-x-1/2 whitespace-nowrap px-6 anim-scale-in"
           onClick={() => {
             v.current?.play()
             setBlocked(false)
           }}
         >
+          <Volume2 className="h-4 w-4" />
           Tap to play with sound
         </button>
       )}

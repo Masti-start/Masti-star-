@@ -1,4 +1,14 @@
 import React, { useEffect, useState } from 'react'
+import {
+  CheckCircle2,
+  Coins,
+  LogOut,
+  Megaphone,
+  Send,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import { db } from './supabase'
 import { BADGES } from './assets'
 
@@ -16,29 +26,63 @@ export default function Panel({ me }) {
     return data
   }
   const View = { Users, Support, Reports, Pay, Staff, Log, Partners, Leaders, Theme }[tab]
+
   return (
-    <main className="mx-auto max-w-lg space-y-3 p-4">
-      <h1 className="text-xl font-bold">{admin ? 'Admin panel' : 'Employee panel'}</h1>
-      <nav className="flex flex-wrap gap-2">
-        {tabs.map(t => (
-          <button
-            key={t}
-            className={`rounded-lg px-3 py-1 ${t === tab ? 'bg-white/25' : ''}`}
-            onClick={() => {
-              setTab(t)
-              setMsg('')
-            }}
-          >
-            {t}
-          </button>
-        ))}
-      </nav>
-      <p role="status">{msg}</p>
-      <View me={me} rpc={rpc} say={setMsg} />
-      <button className="btn" onClick={() => db.auth.signOut()}>
-        Sign out
-      </button>
-    </main>
+    <div className="ms-stage">
+      <div className="ms-ambient">
+        <div className="anim-glow pointer-events-none absolute -top-24 right-1/4 h-80 w-80 rounded-full bg-violet-600/25 blur-[90px]" />
+        <div className="pointer-events-none absolute bottom-0 left-0 h-72 w-72 rounded-full bg-amber-500/12 blur-[90px]" />
+      </div>
+
+      <div className="relative z-10 flex min-h-dvh flex-col">
+        <header className="sticky top-0 z-30 border-b border-white/[0.09] bg-[#0c041b]/85 backdrop-blur-2xl">
+          <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-4 px-4">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#ffd452] to-[#f59e0b] text-[#1f0738] shadow-[0_6px_18px_-6px_rgba(255,197,46,0.65)]">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate font-display text-lg font-extrabold text-white">
+                  {admin ? 'Admin Console' : 'Employee Console'}
+                </h1>
+                <p className="truncate text-xs text-slate-400">
+                  Masti Star · {me.name}
+                </p>
+              </div>
+            </div>
+            <button className="btn-ghost shrink-0 px-3.5 text-xs" onClick={() => db.auth.signOut()}>
+              <LogOut className="h-4 w-4" />
+              Sign out
+            </button>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-4xl flex-1 space-y-4 p-4 pb-12">
+          <nav className="ms-tabs">
+            {tabs.map(t => (
+              <button
+                key={t}
+                className={`ms-tab shrink-0 flex-none px-4 ${t === tab ? 'ms-tab-active' : ''}`}
+                onClick={() => {
+                  setTab(t)
+                  setMsg('')
+                }}
+              >
+                {t}
+              </button>
+            ))}
+          </nav>
+
+          <p role="status" className={msg === 'Done' || msg === 'Uploaded' ? 'ms-status' : 'ms-alert'}>
+            {msg}
+          </p>
+
+          <div key={tab} className="space-y-4 anim-fade-up">
+            <View me={me} rpc={rpc} say={setMsg} />
+          </div>
+        </main>
+      </div>
+    </div>
   )
 }
 
@@ -49,42 +93,62 @@ function People({ cat, rpc }) {
     get()
   }, [cat])
   return (
-    <>
-      {rows.length === 0 && <p>No users here</p>}
-      {rows.map(r => (
-        <div key={r.id} className="rounded-xl bg-white/10 p-3">
-          {r.name}, UID {r.uid}, Lv {r.level}
-          <br />
-          {Number(r.coins).toLocaleString('en-IN')} coins
-          {r.approved_by && `, approved by ${r.approved_by}`}
-          {cat === 'Partner requests' && (
-            <button
-              className="btn mt-2"
-              onClick={async () => {
-                await rpc('approve_partner', { p_user: r.id })
-                get()
-              }}
-            >
-              Approve
-            </button>
-          )}
-        </div>
-      ))}
-    </>
+    <div className="space-y-3">
+      {rows.length === 0 && (
+        <div className="ms-glass p-8 text-center text-sm text-slate-400">No users here</div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {rows.map(r => (
+          <div key={r.id} className="ms-glass flex flex-col justify-between gap-3 p-4">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate font-display text-base font-bold text-white">{r.name}</p>
+                <span className="font-mono text-xs text-amber-200/90 tabular-nums">Lv {r.level}</span>
+              </div>
+              <p className="font-mono text-xs text-slate-400 tabular-nums">UID {r.uid}</p>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-[#ffd452] tabular-nums">
+                <Coins className="h-3.5 w-3.5" />
+                {Number(r.coins).toLocaleString('en-IN')} coins
+              </p>
+              {r.approved_by && (
+                <p className="text-xs text-slate-400">Approved by {r.approved_by}</p>
+              )}
+            </div>
+            {cat === 'Partner requests' && (
+              <button
+                className="btn"
+                onClick={async () => {
+                  await rpc('approve_partner', { p_user: r.id })
+                  get()
+                }}
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Approve partner
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
 function Users({ rpc }) {
   const [cat, setCat] = useState('Bronze')
   return (
-    <>
-      <select className="field" value={cat} onChange={e => setCat(e.target.value)}>
-        {CATS.map(c => (
-          <option key={c}>{c}</option>
-        ))}
-      </select>
+    <div className="space-y-4">
+      <div className="ms-glass p-4">
+        <label className="block space-y-1.5">
+          <span className="text-xs font-medium text-slate-300">Filter category</span>
+          <select className="field" value={cat} onChange={e => setCat(e.target.value)}>
+            {CATS.map(c => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </label>
+      </div>
       <People cat={cat} rpc={rpc} />
-    </>
+    </div>
   )
 }
 
@@ -147,45 +211,81 @@ function Support({ me, say }) {
   const chats = [...new Map(rows.map(r => [r.user_id, r])).values()]
 
   return (
-    <>
-      {chats.map(c => (
-        <button
-          key={c.user_id}
-          className={`block w-full rounded-xl p-2 text-left ${who === c.user_id ? 'bg-white/25' : 'bg-white/10'}`}
-          onClick={() => setWho(c.user_id)}
-        >
-          {c.owner?.name || 'User'} (UID {c.owner?.uid ?? '—'})
-          {c.sender === c.user_id && ', waiting for reply'}
-        </button>
-      ))}
-      {who && (
-        <>
-          {rows
-            .filter(r => r.user_id === who)
-            .map(r => (
-              <div key={r.id}>
-                <b>{r.name}:</b> {r.text}
-                {r.src && <img src={r.src} alt="Attachment" className="max-w-48" />}
-              </div>
-            ))}
-          <input
-            className="field"
-            placeholder="Reply"
-            value={text}
-            onChange={e => setText(e.target.value)}
-          />
-          <input
-            key={rows.length}
-            type="file"
-            accept="image/*"
-            onChange={e => setFile(e.target.files?.[0])}
-          />
-          <button className="btn" disabled={!text && !file} onClick={send}>
-            Send reply
+    <div className="grid gap-4 lg:grid-cols-5">
+      <div className="ms-glass space-y-2 p-4 lg:col-span-2">
+        <h2 className="font-display text-sm font-bold text-white">Support Inbox</h2>
+        {chats.length === 0 && <p className="py-4 text-xs text-slate-400">No support tickets yet</p>}
+        {chats.map(c => (
+          <button
+            key={c.user_id}
+            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-all ${
+              who === c.user_id
+                ? 'border-[#ffc52e]/50 bg-[#ffc52e]/15 text-white'
+                : 'border-white/[0.08] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]'
+            }`}
+            onClick={() => setWho(c.user_id)}
+          >
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{c.owner?.name || 'User'}</p>
+              <p className="font-mono text-[11px] text-slate-400 tabular-nums">
+                UID {c.owner?.uid ?? '—'}
+              </p>
+            </div>
+            {c.sender === c.user_id && (
+              <span className="shrink-0 text-[11px] font-semibold text-[#ffd452]">Waiting</span>
+            )}
           </button>
-        </>
-      )}
-    </>
+        ))}
+      </div>
+
+      <div className="ms-glass space-y-3 p-4 lg:col-span-3">
+        {who ? (
+          <>
+            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+              {rows
+                .filter(r => r.user_id === who)
+                .map(r => (
+                  <div
+                    key={r.id}
+                    className="rounded-xl border border-white/[0.07] bg-white/[0.05] px-3.5 py-2.5 text-sm text-slate-100"
+                  >
+                    <span className="font-display font-bold text-[#ffd452]">{r.name}:</span>{' '}
+                    {r.text}
+                    {r.src && (
+                      <img
+                        src={r.src}
+                        alt="Attachment"
+                        className="mt-2 max-w-56 rounded-xl border border-white/10"
+                      />
+                    )}
+                  </div>
+                ))}
+            </div>
+            <input
+              className="field"
+              placeholder="Type your reply..."
+              value={text}
+              onChange={e => setText(e.target.value)}
+            />
+            <input
+              key={rows.length}
+              type="file"
+              accept="image/*"
+              className="ms-file"
+              onChange={e => setFile(e.target.files?.[0])}
+            />
+            <button className="btn" disabled={!text && !file} onClick={send}>
+              <Send className="h-4 w-4" />
+              Send reply
+            </button>
+          </>
+        ) : (
+          <p className="py-12 text-center text-sm text-slate-400">
+            Select a conversation to reply
+          </p>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -200,36 +300,40 @@ function BanControls({ uid, rpc }) {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3 border-t border-white/[0.08] pt-3">
       <input type="date" className="field" value={date} onChange={e => setDate(e.target.value)} />
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-wrap gap-2">
         <button
-          className="underline"
+          className="btn-sm"
           disabled={!date}
           onClick={() => setPending({ label: `Ban UID ${uid} until ${date}`, until: `${date}T23:59:59+05:30` })}
         >
           Ban until date
         </button>
         <button
-          className="underline"
+          className="btn-danger min-h-[36px] rounded-lg px-3 py-1.5 text-xs"
           onClick={() => setPending({ label: `Permanently ban UID ${uid}`, until: '9999-12-31' })}
         >
           Permanent ban
         </button>
         <button
-          className="underline"
+          className="btn-gold-sm"
           onClick={() => setPending({ label: `Unban UID ${uid}`, until: null })}
         >
           Unban
         </button>
       </div>
       {pending && (
-        <div className="flex items-center gap-3 rounded-xl bg-white/10 p-2 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-400/25 bg-rose-500/12 p-3 text-sm text-rose-100">
           <span>{pending.label}?</span>
-          <button className="underline" onClick={confirmBan}>
-            Confirm
-          </button>
-          <button onClick={() => setPending(null)}>Cancel</button>
+          <div className="flex gap-2">
+            <button className="btn-danger min-h-[34px] px-3 py-1 text-xs" onClick={confirmBan}>
+              Confirm
+            </button>
+            <button className="btn-sm" onClick={() => setPending(null)}>
+              Cancel
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -247,28 +351,49 @@ function Reports({ rpc }) {
       .then(({ data }) => setRows(data || []))
   }, [])
   return (
-    <>
-      <input
-        className="field"
-        inputMode="numeric"
-        placeholder="UID to ban or unban"
-        value={uid}
-        onChange={e => setUid(e.target.value)}
-      />
-      {uid.length === 6 && <BanControls uid={uid} rpc={rpc} />}
-      {rows.map(r => (
-        <div key={r.id} className="rounded-xl bg-white/10 p-3">
-          {r.p?.name || 'User'} (UID {r.p?.uid ?? '—'}), {when(r.created_at)}
-          <p>{r.reason}</p>
-          {r.p?.uid && (
-            <button className="underline" onClick={() => setUid(String(r.p.uid))}>
-              Select for action
-            </button>
-          )}
-          <Content id={r.target} />
-        </div>
-      ))}
-    </>
+    <div className="space-y-4">
+      <div className="ms-glass space-y-3 p-4">
+        <h2 className="font-display text-base font-bold text-white">Account Moderation</h2>
+        <input
+          className="field font-mono tracking-wider tabular-nums"
+          inputMode="numeric"
+          placeholder="6-digit UID to ban or unban"
+          value={uid}
+          onChange={e => setUid(e.target.value)}
+        />
+        {uid.length === 6 && <BanControls uid={uid} rpc={rpc} />}
+      </div>
+
+      <div className="space-y-3">
+        {rows.length === 0 && (
+          <div className="ms-glass p-8 text-center text-sm text-slate-400">No reports</div>
+        )}
+        {rows.map(r => (
+          <div key={r.id} className="ms-glass space-y-2.5 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-display text-sm font-bold text-white">
+                {r.p?.name || 'User'}{' '}
+                <span className="font-mono text-xs font-normal text-slate-400 tabular-nums">
+                  · UID {r.p?.uid ?? '—'}
+                </span>
+              </p>
+              <span className="text-[11px] text-slate-400">{when(r.created_at)}</span>
+            </div>
+            <p className="rounded-xl border border-white/[0.06] bg-white/[0.04] px-3 py-2 text-sm text-slate-100">
+              {r.reason}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {r.p?.uid && (
+                <button className="btn-gold-sm" onClick={() => setUid(String(r.p.uid))}>
+                  Select for action
+                </button>
+              )}
+              <Content id={r.target} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -300,64 +425,87 @@ function Pay({ me, rpc }) {
   }
 
   return (
-    <>
-      <p>{me.role === 'admin' ? 'Unlimited balance' : 'Paid from your own coin balance'}</p>
+    <div className="ms-glass mx-auto max-w-lg space-y-4 p-5">
+      <div>
+        <h2 className="font-display text-lg font-bold text-white">Send Gold Coins</h2>
+        <p className="text-xs text-slate-400">
+          {me.role === 'admin' ? 'Admin unlimited balance' : 'Paid from your own coin balance'}
+        </p>
+      </div>
       <input
-        className="field"
+        className="field font-mono tracking-wider tabular-nums"
         inputMode="numeric"
-        placeholder="6-digit UID"
+        placeholder="6-digit recipient UID"
         value={uid}
         onChange={e => setUid(e.target.value)}
       />
       {found && (
-        <p>
-          {found.name}, {found.role}
-        </p>
+        <div className="flex items-center justify-between rounded-xl border border-[#ffc52e]/30 bg-[#ffc52e]/10 px-4 py-2.5 text-sm">
+          <span className="font-display font-bold text-white">{found.name}</span>
+          <span className="capitalize text-amber-200">{found.role}</span>
+        </div>
       )}
       <input
-        className="field"
+        className="field font-mono tabular-nums"
         inputMode="numeric"
-        placeholder="Coins"
+        placeholder="Coin amount"
         value={amount}
         onChange={e => setAmount(e.target.value.replace(/\D/g, ''))}
       />
       {confirming ? (
-        <div className="flex items-center gap-3 rounded-xl bg-white/10 p-3 text-sm">
-          <span>
-            Send {Number(amount).toLocaleString('en-IN')} coins to {found?.name} ({uid})?
-          </span>
-          <button className="underline" disabled={busy} onClick={pay}>
-            Confirm
-          </button>
-          <button onClick={() => setConfirming(false)}>Cancel</button>
+        <div className="space-y-3 rounded-xl border border-[#ffc52e]/35 bg-[#ffc52e]/12 p-4 text-sm text-amber-100">
+          <p>
+            Send <b>{Number(amount).toLocaleString('en-IN')}</b> coins to <b>{found?.name}</b> (UID{' '}
+            {uid})?
+          </p>
+          <div className="flex gap-2">
+            <button className="btn flex-1" disabled={busy} onClick={pay}>
+              Confirm transfer
+            </button>
+            <button className="btn-ghost" onClick={() => setConfirming(false)}>
+              Cancel
+            </button>
+          </div>
         </div>
       ) : (
         <button className="btn" disabled={busy || !found || !amount} onClick={() => setConfirming(true)}>
+          <Coins className="h-4 w-4" />
           Send coins
         </button>
       )}
-    </>
+    </div>
   )
 }
 
 function Staff({ rpc }) {
   const [email, setEmail] = useState('')
   return (
-    <>
+    <div className="ms-glass mx-auto max-w-lg space-y-4 p-5">
+      <div>
+        <h2 className="font-display text-lg font-bold text-white">Manage Employees</h2>
+        <p className="text-xs text-slate-400">
+          Grant or revoke employee console access by email
+        </p>
+      </div>
       <input
         className="field"
         type="email"
-        placeholder="Employee email"
+        placeholder="Employee email address"
         value={email}
         onChange={e => setEmail(e.target.value)}
       />
-      <button className="btn" onClick={() => rpc('set_employee', { p_email: email, p_on: true })}>
-        Make employee
-      </button>
-      <button className="btn" onClick={() => rpc('set_employee', { p_email: email, p_on: false })}>
-        Remove employee access
-      </button>
-    </>
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <button className="btn" onClick={() => rpc('set_employee', { p_email: email, p_on: true })}>
+          Make employee
+        </button>
+        <button
+          className="btn-danger"
+          onClick={() => rpc('set_employee', { p_email: email, p_on: false })}
+        >
+          Remove access
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -369,17 +517,35 @@ function Log({ rpc }) {
     rpc('pay_log', { p_from: from || null, p_to: to || null }).then(d => setRows(d || []))
   }, [from, to])
   return (
-    <>
-      <div className="flex gap-2">
-        <input type="date" aria-label="From" className="field" value={from} onChange={e => setFrom(e.target.value)} />
-        <input type="date" aria-label="To" className="field" value={to} onChange={e => setTo(e.target.value)} />
+    <div className="space-y-4">
+      <div className="ms-glass grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-slate-400">From</span>
+          <input type="date" aria-label="From" className="field" value={from} onChange={e => setFrom(e.target.value)} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-xs font-medium text-slate-400">To</span>
+          <input type="date" aria-label="To" className="field" value={to} onChange={e => setTo(e.target.value)} />
+        </label>
       </div>
-      {rows.map((r, i) => (
-        <p key={i}>
-          {when(r.at)}: {r.staff} sent {Number(r.amount).toLocaleString('en-IN')} to UID {r.target_uid}
-        </p>
-      ))}
-    </>
+      <div className="ms-glass divide-y divide-white/[0.07]">
+        {rows.length === 0 && (
+          <p className="p-8 text-center text-sm text-slate-400">No payouts in this range</p>
+        )}
+        {rows.map((r, i) => (
+          <div key={i} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+            <span className="text-slate-200">
+              <b className="text-white">{r.staff}</b> sent{' '}
+              <b className="font-mono text-[#ffd452] tabular-nums">
+                {Number(r.amount).toLocaleString('en-IN')}
+              </b>{' '}
+              to UID <span className="font-mono tabular-nums">{r.target_uid}</span>
+            </span>
+            <span className="text-xs text-slate-400">{when(r.at)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -387,38 +553,43 @@ function Leaders({ rpc }) {
   const [v, set] = useState({})
   const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7)
   return (
-    <>
-      <input
-        className="field"
-        placeholder="Month label"
-        onChange={e => set({ ...v, label: e.target.value })}
-      />
-      <button
-        className="btn"
-        onClick={() => rpc('set_setting', { p_key: `label:${month}`, p_value: v.label || '' })}
-      >
-        Save label
-      </button>
-      {[
-        ['gifter', 'Top Gifter'],
-        ['seller', 'Top Coin Seller'],
-        ['vip', 'Top VIP Player'],
-      ].map(([c, l]) => (
-        <div key={c} className="flex gap-2">
-          <input
-            className="field"
-            placeholder={`${l} UID (empty clears)`}
-            onChange={e => set({ ...v, [c]: e.target.value })}
-          />
-          <button
-            className="underline"
-            onClick={() => rpc('set_leader', { p_cat: c, p_uid: v[c] ? +v[c] : null })}
-          >
-            Save
-          </button>
-        </div>
-      ))}
-    </>
+    <div className="ms-glass mx-auto max-w-lg space-y-4 p-5">
+      <h2 className="font-display text-lg font-bold text-white">Monthly Leaders</h2>
+      <div className="flex gap-2">
+        <input
+          className="field"
+          placeholder="Month label"
+          onChange={e => set({ ...v, label: e.target.value })}
+        />
+        <button
+          className="btn-gold-sm min-h-[46px] shrink-0 px-4"
+          onClick={() => rpc('set_setting', { p_key: `label:${month}`, p_value: v.label || '' })}
+        >
+          Save
+        </button>
+      </div>
+      <div className="space-y-2.5 border-t border-white/[0.08] pt-3">
+        {[
+          ['gifter', 'Top Gifter'],
+          ['seller', 'Top Coin Seller'],
+          ['vip', 'Top VIP Player'],
+        ].map(([c, l]) => (
+          <div key={c} className="flex gap-2">
+            <input
+              className="field"
+              placeholder={`${l} UID (empty clears)`}
+              onChange={e => set({ ...v, [c]: e.target.value })}
+            />
+            <button
+              className="btn-sm min-h-[46px] shrink-0 px-4"
+              onClick={() => rpc('set_leader', { p_cat: c, p_uid: v[c] ? +v[c] : null })}
+            >
+              Save
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -439,44 +610,58 @@ function Theme({ rpc, say }) {
     get()
   }
   return (
-    <>
-      <div className="flex gap-2">
+    <div className="grid gap-4 lg:grid-cols-2">
+      <div className="ms-glass space-y-3 p-5">
+        <div className="flex items-center gap-2">
+          <Megaphone className="h-5 w-5 text-[#ffd452]" />
+          <h2 className="font-display text-base font-bold text-white">Broadcast Announcement</h2>
+        </div>
         <input
           className="field"
-          placeholder="Announcement to all users"
+          placeholder="Message to all users..."
           value={announcement}
           onChange={e => setAnnouncement(e.target.value)}
         />
         <button
-          className="rounded-xl bg-[#ffc52e] px-4 font-semibold text-[#2a0a45] disabled:opacity-50"
+          className="btn"
           disabled={!announcement.trim()}
           onClick={async () => {
             await rpc('announce', { p_text: announcement.trim() })
             setAnnouncement('')
           }}
         >
-          Send
+          Send announcement
         </button>
       </div>
-      {files.map(f => (
-        <button
-          key={f.name}
-          className="btn"
-          onClick={() => rpc('set_setting', { p_key: 'theme', p_value: `themes/${f.name}` })}
-        >
-          Use {f.name}
-        </button>
-      ))}
-      <label className="block">
-        Upload a new .mp4
-        <input
-          type="file"
-          accept="video/mp4"
-          className="field"
-          onChange={e => e.target.files?.[0] && upload(e.target.files[0])}
-        />
-      </label>
-    </>
+
+      <div className="ms-glass space-y-3 p-5">
+        <div className="flex items-center gap-2">
+          <Upload className="h-5 w-5 text-violet-300" />
+          <h2 className="font-display text-base font-bold text-white">App Theme Videos</h2>
+        </div>
+        <div className="space-y-2">
+          {files.map(f => (
+            <button
+              key={f.name}
+              className="btn-ghost w-full justify-between"
+              onClick={() => rpc('set_setting', { p_key: 'theme', p_value: `themes/${f.name}` })}
+            >
+              <span className="truncate">{f.name}</span>
+              <span className="text-xs text-[#ffd452]">Apply</span>
+            </button>
+          ))}
+        </div>
+        <label className="block space-y-1.5 pt-2">
+          <span className="text-xs font-medium text-slate-300">Upload a new .mp4 theme</span>
+          <input
+            type="file"
+            accept="video/mp4"
+            className="ms-file"
+            onChange={e => e.target.files?.[0] && upload(e.target.files[0])}
+          />
+        </label>
+      </div>
+    </div>
   )
 }
 
@@ -506,30 +691,41 @@ function Content({ id }) {
         )
       ).flat()
     )
-  if (!rows)
+  if (!rows) {
     return (
-      <button className="ml-3 underline" onClick={get}>
+      <button className="btn-sm" onClick={get}>
         Review content
       </button>
     )
+  }
   return (
-    <>
-      {rows.length === 0 && <p>No content</p>}
+    <div className="mt-2 w-full space-y-2 border-t border-white/[0.08] pt-3">
+      {rows.length === 0 && <p className="text-xs text-slate-400">No content</p>}
       {rows.map(r => (
-        <div key={r.t + r.id}>
-          {r.image && <img src={r.image} alt="" className="max-w-32" />}
-          {r.t}: {r.text}{' '}
+        <div
+          key={r.t + r.id}
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.04] px-3 py-2 text-xs text-slate-200"
+        >
+          <div className="min-w-0 flex-1 space-y-1">
+            {r.image && (
+              <img src={r.image} alt="" className="max-w-32 rounded-lg border border-white/10" />
+            )}
+            <p className="break-words">
+              <span className="font-mono text-[#ffd452]">{r.t}:</span> {r.text}
+            </p>
+          </div>
           <button
-            className="underline"
+            className="btn-danger min-h-[32px] shrink-0 px-2.5 py-1 text-xs"
             onClick={async () => {
               await db.from(r.t).delete().eq('id', r.id)
               get()
             }}
           >
+            <Trash2 className="h-3.5 w-3.5" />
             Delete
           </button>
         </div>
       ))}
-    </>
+    </div>
   )
 }

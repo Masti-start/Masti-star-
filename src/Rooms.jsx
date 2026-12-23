@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { Eye, Lock, Mic, Plus, Search } from 'lucide-react'
 import { db } from './supabase'
 import Room from './Room'
 
@@ -49,27 +50,55 @@ export default function Rooms({ me, jump }) {
   if (open) return <Room me={me} {...open} exit={() => setOpen(undefined)} />
 
   return (
-    <section className="space-y-3">
-      <input
-        className="field"
-        inputMode="numeric"
-        placeholder="Room ID (5 to 7 digits)"
-        value={q}
-        onChange={e => setQ(e.target.value.replace(/\D/g, '').slice(0, 7))}
-      />
-      <button className="btn" disabled={q.length < 5} onClick={() => search()}>
-        Search room
-      </button>
-      {found && (
-        <div className="space-y-2 rounded-2xl bg-white/10 p-4">
-          <img
-            src={found.host?.avatar_url || '/logo.png'}
-            alt=""
-            className="h-16 w-16 rounded-full object-cover ring-4 ring-[#ffc52e]"
+    <section className="space-y-4 anim-fade-up">
+      {/* Find a Room Card */}
+      <div className="ms-glass space-y-3 p-4 sm:p-5">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ffc52e]/15 text-[#ffd452]">
+            <Search className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold text-white">Find a room</h2>
+            <p className="text-xs text-slate-400">Enter a 5 to 7 digit room ID</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            className="field font-mono tracking-wider tabular-nums"
+            inputMode="numeric"
+            placeholder="Room ID"
+            value={q}
+            onChange={e => setQ(e.target.value.replace(/\D/g, '').slice(0, 7))}
           />
-          <p>
-            {found.name}, hosted by {found.host?.name || 'Host'}
-          </p>
+          <button
+            className="btn w-auto shrink-0 whitespace-nowrap px-5"
+            disabled={q.length < 5}
+            onClick={() => search()}
+          >
+            Search
+          </button>
+        </div>
+      </div>
+
+      {/* Found Room Spotlight Card */}
+      {found && (
+        <div className="ms-gold-card space-y-4 p-5 anim-scale-in">
+          <div className="flex items-center gap-4">
+            <img
+              src={found.host?.avatar_url || '/logo.png'}
+              alt=""
+              className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-[#ffc52e]"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h3 className="truncate font-display text-lg font-bold text-white">{found.name}</h3>
+                {found.is_private && <Lock className="h-4 w-4 shrink-0 text-[#ffd452]" />}
+              </div>
+              <p className="truncate text-xs text-amber-100/80">
+                Hosted by {found.host?.name || 'Host'} · ID {found.id} · Lv {found.level}
+              </p>
+            </div>
+          </div>
           {found.is_private && (
             <input
               className="field"
@@ -79,44 +108,64 @@ export default function Rooms({ me, jump }) {
               onChange={e => setPass(e.target.value)}
             />
           )}
-          <button className="btn" onClick={() => enter(found.id, true)}>
-            Join
-          </button>
-          <button className="btn" onClick={() => enter(found.id, false)}>
-            Inspect
-          </button>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button className="btn" onClick={() => enter(found.id, true)}>
+              <Mic className="h-4 w-4" />
+              Join
+            </button>
+            <button className="btn-ghost" onClick={() => enter(found.id, false)}>
+              <Eye className="h-4 w-4" />
+              Inspect
+            </button>
+          </div>
         </div>
       )}
-      <h2 className="pt-4 text-xl font-bold">Create a room</h2>
-      <input
-        className="field"
-        placeholder="Room name"
-        maxLength={30}
-        value={name}
-        onChange={e => setName(e.target.value)}
-      />
-      <input
-        className="field"
-        type="password"
-        placeholder="Password (leave empty for public)"
-        value={newPass}
-        onChange={e => setNewPass(e.target.value)}
-      />
-      <label className="block">
-        Member invite access{' '}
-        <select
+
+      {/* Create Room Card */}
+      <div className="ms-glass space-y-3 p-4 sm:p-5">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/20 text-violet-300">
+            <Plus className="h-4 w-4" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold text-white">Create a room</h2>
+            <p className="text-xs text-slate-400">Open a public or private voice stage</p>
+          </div>
+        </div>
+        <input
           className="field"
-          value={invites ? 'yes' : 'no'}
-          onChange={e => setInvites(e.target.value === 'yes')}
-        >
-          <option value="yes">Yes</option>
-          <option value="no">No</option>
-        </select>
-      </label>
-      <button className="btn" disabled={!name.trim()} onClick={create}>
-        Create room
-      </button>
-      <p role="alert">{msg}</p>
+          placeholder="Room name"
+          maxLength={30}
+          value={name}
+          onChange={e => setName(e.target.value)}
+        />
+        <input
+          className="field"
+          type="password"
+          placeholder="Password (leave empty for public)"
+          value={newPass}
+          onChange={e => setNewPass(e.target.value)}
+        />
+        <label className="block space-y-1.5">
+          <span className="text-xs font-medium text-slate-300">Member invite access</span>
+          <select
+            className="field"
+            value={invites ? 'yes' : 'no'}
+            onChange={e => setInvites(e.target.value === 'yes')}
+          >
+            <option value="yes">Yes — members can invite friends</option>
+            <option value="no">No — host only</option>
+          </select>
+        </label>
+        <button className="btn" disabled={!name.trim()} onClick={create}>
+          <Mic className="h-4 w-4" />
+          Create room
+        </button>
+      </div>
+
+      <p role="alert" className="ms-alert">
+        {msg}
+      </p>
     </section>
   )
 }

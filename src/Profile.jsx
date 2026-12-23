@@ -1,4 +1,15 @@
 import React, { useEffect, useState } from 'react'
+import {
+  ArrowLeft,
+  Award,
+  Copy,
+  ExternalLink,
+  Heart,
+  Lock,
+  LogOut,
+  MessageSquare,
+  Pencil,
+} from 'lucide-react'
 import { Country, State } from 'country-state-city'
 import { db } from './supabase'
 import { Frame } from './media'
@@ -63,8 +74,22 @@ export default function Profile({ me, id, close, chat, done }) {
     done?.()
   }
 
-  if (!p) return <p>Loading…</p>
-  if (edit)
+  if (!p) {
+    return (
+      <div className="ms-glass space-y-4 p-5">
+        <div className="ms-skeleton h-28 w-full" />
+        <div className="flex items-center gap-4">
+          <div className="ms-skeleton h-20 w-20 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <div className="ms-skeleton h-5 w-32" />
+            <div className="ms-skeleton h-4 w-48" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (edit) {
     return (
       <Edit
         me={me}
@@ -75,231 +100,321 @@ export default function Profile({ me, id, close, chat, done }) {
         }}
       />
     )
+  }
 
   const flag = Country.getCountryByCode(p.country || '')?.flag
 
   return (
-    <div className="space-y-3">
-      {close && <button onClick={close}>Back</button>}
-      {p.banner && <img src={p.banner} alt="" className="h-28 w-full rounded-xl object-cover" />}
-      <div className="relative h-20 w-20">
-        <img
-          src={p.avatar || '/logo.png'}
-          alt=""
-          className="h-20 w-20 rounded-full object-cover"
-        />
-        <Frame badge={p.frame} />
-      </div>
-      <h2 className="text-xl font-bold">
-        {p.name}{' '}
-        {own && (
-          <button aria-label="Edit profile" onClick={() => setEdit(true)}>
-            ✏️
-          </button>
+    <div className="space-y-4 anim-fade-up">
+      {close && (
+        <button className="btn-sm" onClick={close}>
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back
+        </button>
+      )}
+
+      {/* Profile Header Card */}
+      <div className="ms-glass overflow-hidden">
+        {p.banner ? (
+          <img src={p.banner} alt="" className="h-32 w-full object-cover" />
+        ) : (
+          <div className="h-20 w-full bg-gradient-to-r from-[#2e1065] via-[#4c1d95]/70 to-[#78350f]/50" />
         )}
-      </h2>
-      <p>
-        UID {p.uid}, Lv {p.level}
-        {p.room_level ? `, Room Lv ${p.room_level}` : ''}
-      </p>
-      <button
-        className="rounded-full bg-[#ffc52e] px-3 text-[#2a0a45]"
-        disabled={!own}
-        onClick={() => setBadges(!badges)}
-      >
-        {p.badge}
-      </button>
-      {badges && (
-        <div className="flex flex-wrap gap-2">
-          {[...BADGES.filter(([l]) => p.level >= l).map(b => b[1]), 'Partner'].map(b => (
-            <button key={b} className="underline" onClick={() => run(db.rpc('equip_badge', { p: b }))}>
-              {b}
-            </button>
-          ))}
-        </div>
-      )}
-      {p.locked ? (
-        <p>This account is private</p>
-      ) : (
-        <>
-          <p>
-            {flag} {p.state}
-          </p>
-          <p className="whitespace-pre-wrap">{p.bio}</p>
-          {p.link && p.link.startsWith('https://') && (
-            <a className="underline" href={p.link} target="_blank" rel="noopener noreferrer">
-              {p.link}
-            </a>
-          )}
-          <div className="flex gap-4">
-            <span>{p.posts} posts</span>
-            {['followers', 'following'].map(k => (
-              <button
-                key={k}
-                disabled={!p.mutual}
-                onClick={async () =>
-                  setList(
-                    (await db.rpc('follow_list', { p_id: id, p_following: k === 'following' })).data
-                  )
-                }
-              >
-                {p[k]} {k}
-              </button>
-            ))}
-          </div>
-          {list?.map(u => (
-            <p key={u.id}>{u.name}</p>
-          ))}
-        </>
-      )}
-      {own ? (
-        <>
-          <button
-            className="btn"
-            onClick={() => {
-              navigator.clipboard?.writeText(`${location.origin}/?ref=${p.uid}`)
-              setMsg('Invite link copied')
-            }}
-          >
-            Copy invite link
-          </button>
-          <button className="btn" onClick={() => db.auth.signOut()}>
-            Sign out
-          </button>
-        </>
-      ) : (
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-4">
-            <button
-              className="underline"
-              disabled={p.follow != null}
-              onClick={() => run(db.from('follows').insert({ followee: id }))}
-            >
-              {p.follow == null ? 'Follow +' : p.follow ? 'Following' : 'Requested'}
-            </button>
-            {!p.locked && chat && (
-              <button className="underline" onClick={() => chat(p)}>
-                Message
-              </button>
-            )}
-            <button className="underline" onClick={() => setReportOpen(v => !v)}>
-              Report
-            </button>
-            <button className="underline" onClick={() => setBlockConfirm(v => !v)}>
-              Block
-            </button>
-            <button
-              className="underline"
-              onClick={() => run(db.from('blocks').delete().eq('blocked', id))}
-            >
-              Unblock
-            </button>
-          </div>
-          {reportOpen && (
-            <div className="flex gap-2">
-              <input
-                className="field"
-                placeholder="What happened?"
-                value={reportText}
-                onChange={e => setReportText(e.target.value)}
-              />
-              <button
-                className="rounded-xl bg-white/20 px-4"
-                disabled={!reportText.trim()}
-                onClick={async () => {
-                  await run(db.from('reports').insert({ target: id, reason: reportText.trim() }))
-                  setReportText('')
-                  setReportOpen(false)
-                }}
-              >
-                Send
-              </button>
-            </div>
-          )}
-          {blockConfirm && (
-            <div className="flex items-center gap-3 rounded-xl bg-white/10 p-2 text-sm">
-              <span>Block this user?</span>
-              <button
-                className="underline"
-                onClick={async () => {
-                  await run(db.from('blocks').insert({ blocked: id }))
-                  setBlockConfirm(false)
-                }}
-              >
-                Confirm
-              </button>
-              <button onClick={() => setBlockConfirm(false)}>Cancel</button>
-            </div>
-          )}
-        </div>
-      )}
-      <p role="alert">{msg}</p>
-      <div className="grid grid-cols-2 gap-2">
-        {posts.map(x => {
-          const liked = x.likes?.some(l => l.user_id === me.id)
-          return (
-            <article key={x.id}>
+
+        <div className="space-y-4 p-5 pt-0">
+          <div className="-mt-10 flex items-end justify-between gap-3">
+            <div className="relative h-20 w-20 shrink-0">
               <img
-                src={x.image}
-                alt={x.caption || 'Post'}
-                loading="lazy"
-                className="aspect-square w-full object-cover"
+                src={p.avatar || '/logo.png'}
+                alt=""
+                className="relative z-0 h-20 w-20 rounded-full border-4 border-[#140829] object-cover ring-2 ring-[#ffc52e]/70"
               />
-              <p>{x.caption}</p>
-              <button
-                className="mr-3"
-                onClick={() =>
-                  run(
-                    liked
-                      ? db.from('likes').delete().match({ post_id: x.id, user_id: me.id })
-                      : db.from('likes').insert({ post_id: x.id })
-                  )
-                }
-              >
-                {liked ? '♥' : '♡'} {x.likes?.length || 0}
-              </button>
-              <button onClick={() => setCommentPostId(commentPostId === x.id ? undefined : x.id)}>
-                Comment
-              </button>
-              {!own && (
+              <Frame badge={p.frame} />
+            </div>
+            <div className="flex items-center gap-2 pb-1">
+              {own && (
                 <button
-                  className="ml-3"
-                  onClick={() => run(db.from('reports').insert({ target: id, reason: `Post ${x.id}` }))}
+                  aria-label="Edit profile"
+                  className="btn-sm"
+                  onClick={() => setEdit(true)}
                 >
-                  Report
+                  <Pencil className="h-3.5 w-3.5 text-[#ffd452]" />
+                  Edit
                 </button>
               )}
-              {commentPostId === x.id && (
-                <div className="mt-1 flex gap-1">
+              <button
+                className="btn-gold-sm"
+                disabled={!own}
+                onClick={() => setBadges(!badges)}
+              >
+                <Award className="h-3.5 w-3.5" />
+                {p.badge}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <h2 className="font-display text-2xl font-extrabold text-white">{p.name}</h2>
+            <p className="mt-0.5 font-mono text-xs text-slate-300/85 tabular-nums">
+              UID {p.uid} · Lv {p.level}
+              {p.room_level ? ` · Room Lv ${p.room_level}` : ''}
+            </p>
+          </div>
+
+          {badges && (
+            <div className="flex flex-wrap gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] p-3 anim-fade-in">
+              {[...BADGES.filter(([l]) => p.level >= l).map(b => b[1]), 'Partner'].map(b => (
+                <button
+                  key={b}
+                  className="btn-sm"
+                  onClick={() => run(db.rpc('equip_badge', { p: b }))}
+                >
+                  {b}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {p.locked ? (
+            <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] p-3 text-sm text-slate-300">
+              <Lock className="h-4 w-4 text-[#ffd452]" />
+              This account is private
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {(flag || p.state) && (
+                <p className="text-xs font-medium text-slate-300">
+                  {flag} {p.state}
+                </p>
+              )}
+              {p.bio && (
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-100/95">
+                  {p.bio}
+                </p>
+              )}
+              {p.link && p.link.startsWith('https://') && (
+                <a
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#ffd452] hover:underline"
+                  href={p.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  {p.link}
+                </a>
+              )}
+              <div className="grid grid-cols-3 gap-2 border-y border-white/[0.08] py-3 text-center">
+                <div>
+                  <p className="font-display text-lg font-bold text-white tabular-nums">{p.posts}</p>
+                  <p className="text-[11px] text-slate-400">Posts</p>
+                </div>
+                {['followers', 'following'].map(k => (
+                  <button
+                    key={k}
+                    disabled={!p.mutual}
+                    className="cursor-pointer rounded-lg transition-colors hover:bg-white/[0.05] disabled:cursor-default disabled:hover:bg-transparent"
+                    onClick={async () =>
+                      setList(
+                        (await db.rpc('follow_list', { p_id: id, p_following: k === 'following' })).data
+                      )
+                    }
+                  >
+                    <p className="font-display text-lg font-bold text-white tabular-nums">{p[k]}</p>
+                    <p className="text-[11px] capitalize text-slate-400">{k}</p>
+                  </button>
+                ))}
+              </div>
+              {list?.length > 0 && (
+                <div className="space-y-1 rounded-xl border border-white/[0.08] bg-white/[0.04] p-3">
+                  {list.map(u => (
+                    <p key={u.id} className="text-sm text-slate-100">
+                      {u.name}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {own ? (
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                className="btn"
+                onClick={() => {
+                  navigator.clipboard?.writeText(`${location.origin}/?ref=${p.uid}`)
+                  setMsg('Invite link copied')
+                }}
+              >
+                <Copy className="h-4 w-4" />
+                Copy invite
+              </button>
+              <button className="btn-ghost" onClick={() => db.auth.signOut()}>
+                <LogOut className="h-4 w-4" />
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className={p.follow == null ? 'btn-gold-sm' : 'btn-sm'}
+                  disabled={p.follow != null}
+                  onClick={() => run(db.from('follows').insert({ followee: id }))}
+                >
+                  {p.follow == null ? 'Follow +' : p.follow ? 'Following' : 'Requested'}
+                </button>
+                {!p.locked && chat && (
+                  <button className="btn-sm" onClick={() => chat(p)}>
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    Message
+                  </button>
+                )}
+                <button className="btn-sm" onClick={() => setReportOpen(v => !v)}>
+                  Report
+                </button>
+                <button className="btn-sm" onClick={() => setBlockConfirm(v => !v)}>
+                  Block
+                </button>
+                <button
+                  className="btn-sm"
+                  onClick={() => run(db.from('blocks').delete().eq('blocked', id))}
+                >
+                  Unblock
+                </button>
+              </div>
+              {reportOpen && (
+                <div className="flex gap-2">
                   <input
-                    className="field py-1 text-xs"
-                    placeholder="Comment"
-                    maxLength={300}
-                    value={commentText}
-                    onChange={e => setCommentText(e.target.value)}
+                    className="field"
+                    placeholder="What happened?"
+                    value={reportText}
+                    onChange={e => setReportText(e.target.value)}
                   />
                   <button
-                    className="rounded bg-white/20 px-2 text-xs"
-                    disabled={!commentText.trim()}
+                    className="btn-gold-sm min-h-[46px] shrink-0 px-4"
+                    disabled={!reportText.trim()}
                     onClick={async () => {
-                      await run(db.from('comments').insert({ post_id: x.id, text: commentText.trim() }))
-                      setCommentText('')
-                      setCommentPostId(undefined)
+                      await run(db.from('reports').insert({ target: id, reason: reportText.trim() }))
+                      setReportText('')
+                      setReportOpen(false)
                     }}
                   >
-                    Post
+                    Send
                   </button>
                 </div>
               )}
-              {x.comments?.map(c => (
-                <p key={c.id} className="text-sm">
-                  <b>{c.c?.name || 'User'}</b> {c.text}
-                </p>
-              ))}
-            </article>
-          )
-        })}
+              {blockConfirm && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-400/25 bg-rose-500/10 p-3 text-sm text-rose-100">
+                  <span>Block this user?</span>
+                  <div className="flex gap-2">
+                    <button
+                      className="btn-danger min-h-[34px] px-3 py-1 text-xs"
+                      onClick={async () => {
+                        await run(db.from('blocks').insert({ blocked: id }))
+                        setBlockConfirm(false)
+                      }}
+                    >
+                      Confirm
+                    </button>
+                    <button className="btn-sm" onClick={() => setBlockConfirm(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
+
+      <p role="alert" className={msg === 'Invite link copied' ? 'ms-status' : 'ms-alert'}>
+        {msg}
+      </p>
+
+      {/* Posts Grid */}
+      {posts.length > 0 && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {posts.map(x => {
+            const liked = x.likes?.some(l => l.user_id === me.id)
+            return (
+              <article key={x.id} className="ms-glass overflow-hidden">
+                <img
+                  src={x.image}
+                  alt={x.caption || 'Post'}
+                  loading="lazy"
+                  className="aspect-square w-full object-cover"
+                />
+                <div className="space-y-2.5 p-3.5">
+                  {x.caption && <p className="text-sm text-slate-100">{x.caption}</p>}
+                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+                    <button
+                      className={`inline-flex cursor-pointer items-center gap-1 transition-transform active:scale-90 ${
+                        liked ? 'text-rose-400' : 'text-slate-300 hover:text-white'
+                      }`}
+                      onClick={() =>
+                        run(
+                          liked
+                            ? db.from('likes').delete().match({ post_id: x.id, user_id: me.id })
+                            : db.from('likes').insert({ post_id: x.id })
+                        )
+                      }
+                    >
+                      <Heart className={`h-4 w-4 ${liked ? 'fill-current' : ''}`} />
+                      <span className="tabular-nums">{x.likes?.length || 0}</span>
+                    </button>
+                    <button
+                      className="cursor-pointer text-slate-300 hover:text-white"
+                      onClick={() => setCommentPostId(commentPostId === x.id ? undefined : x.id)}
+                    >
+                      Comment
+                    </button>
+                    {!own && (
+                      <button
+                        className="ml-auto cursor-pointer text-slate-400 hover:text-rose-300"
+                        onClick={() => run(db.from('reports').insert({ target: id, reason: `Post ${x.id}` }))}
+                      >
+                        Report
+                      </button>
+                    )}
+                  </div>
+                  {commentPostId === x.id && (
+                    <div className="flex gap-1.5">
+                      <input
+                        className="field min-h-[38px] py-1.5 text-xs"
+                        placeholder="Write a comment..."
+                        maxLength={300}
+                        value={commentText}
+                        onChange={e => setCommentText(e.target.value)}
+                      />
+                      <button
+                        className="btn-gold-sm shrink-0"
+                        disabled={!commentText.trim()}
+                        onClick={async () => {
+                          await run(db.from('comments').insert({ post_id: x.id, text: commentText.trim() }))
+                          setCommentText('')
+                          setCommentPostId(undefined)
+                        }}
+                      >
+                        Post
+                      </button>
+                    </div>
+                  )}
+                  {x.comments?.length > 0 && (
+                    <div className="space-y-1 border-t border-white/[0.06] pt-2">
+                      {x.comments.map(c => (
+                        <p key={c.id} className="text-xs text-slate-200">
+                          <span className="mr-1 font-bold text-[#ffd452]">{c.c?.name || 'User'}</span>
+                          {c.text}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
@@ -361,66 +476,85 @@ function Edit({ me, close }) {
   }
 
   return (
-    <div className="space-y-3">
-      <label className="block">
-        Photo
-        <input type="file" accept="image/*" onChange={pic('avatar_url')} />
+    <div className="ms-glass space-y-4 p-5 anim-fade-up">
+      <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
+        <h2 className="font-display text-lg font-bold text-white">Edit profile</h2>
+        <button className="btn-sm" onClick={close}>
+          Cancel
+        </button>
+      </div>
+      <label className="block space-y-1.5">
+        <span className="text-xs font-medium text-slate-300">Profile photo</span>
+        <input type="file" accept="image/*" className="ms-file" onChange={pic('avatar_url')} />
       </label>
-      <input {...bind('name')} aria-label="Name" />
-      <select {...bind('gender')} aria-label="Gender">
-        <option value="male">Male</option>
-        <option value="female">Female</option>
-        <option value="none">None</option>
-      </select>
-      <input
-        type="date"
-        aria-label="Date of birth"
-        className="field"
-        value={dob}
-        onChange={e => setDob(e.target.value)}
-      />
-      <textarea {...bind('bio')} aria-label="Bio" maxLength={150} />
-      <select
-        {...bind('country')}
-        aria-label="Country"
-        onChange={e => set({ ...f, country: e.target.value, state: '' })}
-      >
-        {Country.getAllCountries().map(c => (
-          <option key={c.isoCode} value={c.isoCode}>
-            {c.flag} {c.name}
-          </option>
-        ))}
-      </select>
-      <select {...bind('state')} aria-label="State">
-        <option value="">Select state</option>
-        {State.getStatesOfCountry(f.country).map(s => (
-          <option key={s.isoCode}>{s.name}</option>
-        ))}
-      </select>
-      <label className="block">
+      <input {...bind('name')} aria-label="Name" placeholder="Display name" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <select {...bind('gender')} aria-label="Gender">
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+          <option value="none">None</option>
+        </select>
+        <input
+          type="date"
+          aria-label="Date of birth"
+          className="field"
+          value={dob}
+          onChange={e => setDob(e.target.value)}
+        />
+      </div>
+      <textarea {...bind('bio')} aria-label="Bio" placeholder="Bio" maxLength={150} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <select
+          {...bind('country')}
+          aria-label="Country"
+          onChange={e => set({ ...f, country: e.target.value, state: '' })}
+        >
+          {Country.getAllCountries().map(c => (
+            <option key={c.isoCode} value={c.isoCode}>
+              {c.flag} {c.name}
+            </option>
+          ))}
+        </select>
+        <select {...bind('state')} aria-label="State">
+          <option value="">Select state</option>
+          {State.getStatesOfCountry(f.country).map(s => (
+            <option key={s.isoCode}>{s.name}</option>
+          ))}
+        </select>
+      </div>
+      <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 py-3 text-sm text-slate-100">
+        <span className="font-medium">Private account</span>
         <input
           type="checkbox"
           checked={f.is_private}
           onChange={e => set({ ...f, is_private: e.target.checked })}
-        />{' '}
-        Private account
+          className="h-4 w-4 accent-[#ffc52e]"
+        />
       </label>
       {isVip ? (
-        <>
-          <label className="block">
-            Banner
-            <input type="file" accept="image/*" onChange={pic('banner_url')} />
+        <div className="space-y-3">
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-amber-200">VIP Banner</span>
+            <input type="file" accept="image/*" className="ms-file" onChange={pic('banner_url')} />
           </label>
           <input {...bind('link')} placeholder="https://your-link" />
-        </>
+        </div>
       ) : (
-        <p>Banner and link unlock with VIP</p>
+        <p className="rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-xs text-slate-400">
+          Banner and custom link unlock with active VIP
+        </p>
       )}
-      <button className="btn" onClick={save}>
-        Save changes
-      </button>
-      <button onClick={close}>Cancel</button>
-      <p role="alert">{msg}</p>
+      <div className="grid grid-cols-2 gap-2.5">
+        <button className="btn" onClick={save}>
+          Save changes
+        </button>
+        <button className="btn-ghost" onClick={close}>
+          Cancel
+        </button>
+      </div>
+      <p role="alert" className="ms-alert">
+        {msg}
+      </p>
     </div>
   )
 }

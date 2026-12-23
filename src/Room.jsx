@@ -1,4 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react'
+import {
+  Gift,
+  LogOut,
+  Mic,
+  MicOff,
+  Rocket,
+  UserPlus,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react'
 import { Room as LiveRoom, RoomEvent } from 'livekit-client'
 import { db } from './supabase'
 import Profile from './Profile'
@@ -108,7 +119,20 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
     }
   }, [id])
 
-  if (!room) return <p>Loading room…</p>
+  if (!room) {
+    return (
+      <div className="ms-glass space-y-3 p-5">
+        <div className="ms-skeleton h-6 w-1/2" />
+        <div className="ms-skeleton h-16 w-full" />
+        <div className="grid grid-cols-5 gap-3">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <div key={i} className="ms-skeleton mx-auto h-14 w-14 rounded-full" />
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   const seats = room.level >= 5 ? 15 : room.level >= 4 ? 13 : 10
   const left = Math.max(0, Math.floor((new Date(room.rocket_ends || 0).getTime() - now) / 1000))
   const level = left ? room.rocket_level : 1
@@ -116,104 +140,167 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
   const owner = room.owner === me.id
   const mine = list.find(m => m.user_id === me.id)
 
-  const Face = ({ m }) => (
-    <button onClick={() => setPick(m)} className="flex flex-col items-center text-xs">
-      <span className="relative">
-        <img
-          src={m.p?.avatar_url || '/logo.png'}
-          alt=""
-          className={`h-14 w-14 rounded-full object-cover ring-2 ${
-            talk.includes(m.user_id) ? 'animate-pulse ring-4 ring-emerald-400' : 'ring-[#ffc52e]'
-          }`}
-        />
-        <Frame badge={m.p?.equipped_frame} />
-      </span>
-      <span className="max-w-16 truncate">
-        {m.muted ? '🔇 ' : ''}
-        {m.p?.name || 'User'}
-      </span>
-      <span>Lv {m.p?.level ?? 1}</span>
-    </button>
-  )
+  const Face = ({ m }) => {
+    const speaking = talk.includes(m.user_id)
+    return (
+      <button
+        onClick={() => setPick(m)}
+        className="flex cursor-pointer flex-col items-center gap-1 text-center transition-transform duration-150 active:scale-95"
+      >
+        <span className="relative flex h-14 w-14 items-center justify-center">
+          <img
+            src={m.p?.avatar_url || '/logo.png'}
+            alt=""
+            className={`relative z-0 h-14 w-14 rounded-full object-cover transition-all duration-150 ${
+              speaking
+                ? 'scale-105 ring-[3px] ring-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.65)]'
+                : 'ring-2 ring-[#ffc52e]/70'
+            }`}
+          />
+          <Frame badge={m.p?.equipped_frame} />
+          {m.muted && (
+            <span className="absolute -bottom-0.5 -right-0.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white shadow">
+              <MicOff className="h-3 w-3" />
+            </span>
+          )}
+        </span>
+        <span className="max-w-16 truncate text-[11px] font-semibold text-white">
+          {m.p?.name || 'User'}
+        </span>
+        <span className="font-mono text-[10px] font-medium text-amber-200/80 tabular-nums">
+          Lv {m.p?.level ?? 1}
+        </span>
+      </button>
+    )
+  }
 
   return (
-    <section className="space-y-3">
-      <div className="flex justify-between">
-        <div>
-          <h2 className="text-xl font-bold">{room.name}</h2>
-          <p>
-            ID {room.id}, room level {room.level}
+    <section className="space-y-4 anim-fade-up">
+      {/* Room Header */}
+      <div className="ms-glass flex items-center justify-between gap-3 p-4">
+        <div className="min-w-0">
+          <h2 className="truncate font-display text-lg font-bold text-white">{room.name}</h2>
+          <p className="font-mono text-xs text-slate-300/85 tabular-nums">
+            ID {room.id} · Room Lv {room.level}
           </p>
         </div>
         <button
+          className="btn-danger shrink-0 px-3.5 text-xs"
           onClick={async () => {
             await act('leave')
             exit()
           }}
         >
+          <LogOut className="h-3.5 w-3.5" />
           Exit
         </button>
       </div>
-      <div className="rounded-xl bg-white/10 p-3">
-        🚀 Rocket {level}: {((left ? room.rocket_spend : 0) / 1e6).toFixed(2)}M of {goal / 1e6}M
-        <progress className="block w-full" value={left ? room.rocket_spend : 0} max={goal} />
-        {left
-          ? `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')} left`
-          : 'The first gift starts the 59:59 timer'}
-      </div>
-      <div className="grid grid-cols-5 gap-3">
-        {Array.from({ length: seats }, (_, i) => {
-          const m = list.find(x => x.seat === i + 1)
-          return m ? (
-            <Face key={i} m={m} />
-          ) : (
-            <button
-              key={i}
-              onClick={() => act('seat', i + 1)}
-              className="h-14 w-14 rounded-full border border-dashed border-white/40"
-            >
-              {i + 1}
-            </button>
-          )
-        })}
-      </div>
-      <p>Spectators</p>
-      <div className="flex flex-wrap gap-3">
-        {list
-          .filter(m => !m.seat)
-          .map(m => (
-            <Face key={m.user_id} m={m} />
-          ))}
-      </div>
-      <button
-        className="btn"
-        onClick={() => {
-          offRef.current = !off
-          audio.current?.querySelectorAll('audio').forEach(a => (a.muted = !off))
-          setOff(!off)
-        }}
-      >
-        {off ? 'Turn sound on' : 'Turn sound off'}
-      </button>
-      {mine?.seat && (
-        <p>
-          You are on seat {mine.seat}
-          {mine.muted ? ', muted by the host' : ''}
+
+      {/* Rocket Progress Card */}
+      <div className="ms-gold-card space-y-2 p-4">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="flex items-center gap-2 font-display font-bold text-white">
+            <Rocket className="h-4 w-4 text-[#ffd452]" />
+            Rocket Level {level}
+          </span>
+          <span className="font-mono text-xs font-semibold text-[#ffd452] tabular-nums">
+            {((left ? room.rocket_spend : 0) / 1e6).toFixed(2)}M / {goal / 1e6}M
+          </span>
+        </div>
+        <progress className="ms-progress block" value={left ? room.rocket_spend : 0} max={goal} />
+        <p className="font-mono text-[11px] text-amber-100/80 tabular-nums">
+          {left
+            ? `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')} remaining`
+            : 'The first gift starts the 59:59 timer'}
         </p>
-      )}
-      {pick && pick.user_id !== me.id && (
-        <div className="space-y-2 rounded-xl bg-white/10 p-3">
-          <p>
-            Gift {pick.p?.name || 'User'}{' '}
-            <button className="underline" onClick={() => setView(pick.user_id)}>
-              Inspect
-            </button>
+      </div>
+
+      {/* Voice Seat Stage */}
+      <div className="ms-glass space-y-4 p-4">
+        <div className="grid grid-cols-5 gap-x-2 gap-y-4">
+          {Array.from({ length: seats }, (_, i) => {
+            const m = list.find(x => x.seat === i + 1)
+            return m ? (
+              <Face key={i} m={m} />
+            ) : (
+              <button
+                key={i}
+                onClick={() => act('seat', i + 1)}
+                className="mx-auto flex h-14 w-14 cursor-pointer flex-col items-center justify-center rounded-full border border-dashed border-white/30 bg-white/[0.04] font-mono text-xs font-semibold text-slate-300 transition-all duration-150 hover:border-[#ffc52e]/60 hover:bg-[#ffc52e]/10 hover:text-[#ffd452] active:scale-95"
+              >
+                <Mic className="h-3.5 w-3.5 opacity-60" />
+                <span className="text-[10px]">{i + 1}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Spectators */}
+        <div className="border-t border-white/[0.08] pt-3">
+          <p className="mb-2.5 text-xs font-medium text-slate-400">
+            Spectators · {list.filter(m => !m.seat).length}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-3">
+            {list
+              .filter(m => !m.seat)
+              .map(m => (
+                <Face key={m.user_id} m={m} />
+              ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Sound Controls & Seat Indicator */}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          className={off ? 'btn-ghost flex-1' : 'btn flex-1'}
+          onClick={() => {
+            offRef.current = !off
+            audio.current?.querySelectorAll('audio').forEach(a => (a.muted = !off))
+            setOff(!off)
+          }}
+        >
+          {off ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          {off ? 'Turn sound on' : 'Turn sound off'}
+        </button>
+      </div>
+
+      {mine?.seat && (
+        <div className="ms-status text-center">
+          You are on seat {mine.seat}
+          {mine.muted ? ' · muted by the host' : ''}
+        </div>
+      )}
+
+      {/* Selected User Gift / Moderation Drawer */}
+      {pick && pick.user_id !== me.id && (
+        <div className="ms-glass-strong space-y-3 border-[#ffc52e]/30 p-4 anim-scale-in">
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <Gift className="h-4 w-4 shrink-0 text-[#ffd452]" />
+              <p className="truncate font-display text-sm font-bold text-white">
+                Gift {pick.p?.name || 'User'}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <button className="btn-sm" onClick={() => setView(pick.user_id)}>
+                Inspect
+              </button>
+              <button
+                aria-label="Close"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white"
+                onClick={() => setPick(undefined)}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
             {Object.entries(GIFTS).map(([v, label]) => (
               <button
                 key={v}
-                className="rounded-lg bg-white/15 px-3 py-2"
+                className="cursor-pointer rounded-xl border border-[#ffc52e]/25 bg-gradient-to-b from-[#ffc52e]/15 to-[#f59e0b]/10 px-2 py-2.5 font-display text-xs font-bold text-[#ffd452] transition-all duration-150 hover:border-[#ffc52e]/60 hover:bg-[#ffc52e]/25 active:scale-95"
                 onClick={async () => {
                   const { error } = await db.rpc('send_gift', {
                     p_room: id,
@@ -227,34 +314,51 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
               </button>
             ))}
           </div>
-          {owner &&
-            ['mute', 'kick', 'ban'].map(a => (
-              <button
-                key={a}
-                className="mr-4 capitalize"
-                onClick={() => {
-                  act(a, null, pick.user_id)
-                  setPick(undefined)
-                }}
-              >
-                {a}
-              </button>
-            ))}
-          <button
-            className="mr-4"
-            onClick={async () => {
-              const { error } = await db.from('follows').insert({ followee: pick.user_id })
-              setMsg(error ? 'Already following' : 'Followed')
-            }}
-          >
-            Follow
-          </button>
-          <button onClick={() => setPick(undefined)}>Close</button>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              className="btn-sm"
+              onClick={async () => {
+                const { error } = await db.from('follows').insert({ followee: pick.user_id })
+                setMsg(error ? 'Already following' : 'Followed')
+              }}
+            >
+              <UserPlus className="h-3.5 w-3.5 text-[#ffd452]" />
+              Follow
+            </button>
+            {owner &&
+              ['mute', 'kick', 'ban'].map(a => (
+                <button
+                  key={a}
+                  className={
+                    a === 'ban'
+                      ? 'btn-danger min-h-[36px] rounded-lg px-3 py-1.5 text-xs capitalize'
+                      : 'btn-sm capitalize'
+                  }
+                  onClick={() => {
+                    act(a, null, pick.user_id)
+                    setPick(undefined)
+                  }}
+                >
+                  {a}
+                </button>
+              ))}
+          </div>
         </div>
       )}
-      {view && <Profile me={me} id={view} close={() => setView(undefined)} />}
+
+      {view && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center anim-fade-in">
+          <div className="ms-glass-strong max-h-[88dvh] w-full max-w-md overflow-y-auto p-4 anim-sheet-up">
+            <Profile me={me} id={view} close={() => setView(undefined)} />
+          </div>
+        </div>
+      )}
+
       <RoomChat me={me} id={id} />
-      <p role="alert">{msg}</p>
+      <p role="alert" className="ms-alert">
+        {msg}
+      </p>
       <div ref={audio} />
       {queue[0] && (
         <Overlay
