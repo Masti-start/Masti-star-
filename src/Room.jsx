@@ -36,7 +36,7 @@ import MicPermissionPanel from './MicPermission'
 import { RoomChat } from './social'
 import { GAME_ASSETS } from './gameAssets'
 import { LevelBadge, RoomGift3D } from './GameIcons'
-import { ChromaVideo, GIFTS, GIFT_META, clip, Overlay, Frame, url } from './media'
+import { ChromaVideo, GIFTS, GIFT_META, clip, Overlay, Frame, url, useAssetsVersion } from './media'
 
 const ROCKET_REWARDS = ['100K', '200K', '300K', '500K', '5M']
 const ROCKET_GOALS = [1, 3, 4, 5, 6]
@@ -157,8 +157,9 @@ const RocketProgressBar = memo(function RocketProgressBar({ rocketEnds, rocketLe
   return <progress className="ms-progress block" value={left ? rocketSpend || 0 : 0} max={goal} />
 })
 
-// Floating live Rocket video hovering in the bottom-right corner above the dock (matching screenshot!)
+// Floating live Rocket video hovering in the bottom-right corner above the dock
 const FloatingRocket = memo(function FloatingRocket({ rocketEnds, rocketLevel, rocketSpend, onOpen }) {
+  useAssetsVersion()
   const left = useRocketClock(rocketEnds)
   const level = left ? rocketLevel || 1 : 1
   const goal = (ROCKET_GOALS[level - 1] || 1) * 1e6
@@ -202,6 +203,7 @@ const FloatingRocket = memo(function FloatingRocket({ rocketEnds, rocketLevel, r
 })
 
 function RocketSheet({ room, onClose, onSendGift }) {
+  useAssetsVersion()
   const left = useRocketClock(room.rocket_ends)
   const activeLevel = left ? room.rocket_level || 1 : 1
   const [previewLevel, setPreviewLevel] = useState(activeLevel)
@@ -215,7 +217,7 @@ function RocketSheet({ room, onClose, onSendGift }) {
   }, [previewSrc])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-[3px] sm:items-center anim-fade-in">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-[3px] sm:items-center anim-fade-in">
       <div className="ms-dark-sheet w-full max-w-md space-y-4 p-5 pb-7 sm:rounded-[30px] sm:pb-5 anim-sheet-up">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -233,8 +235,7 @@ function RocketSheet({ room, onClose, onSendGift }) {
           </button>
         </div>
 
-        <div className="relative mx-auto flex h-44 w-full items-center justify-center overflow-hidden rounded-3xl border border-amber-300/35 bg-gradient-to-b from-[#1a0b2e] via-[#090412] to-[#12061c]">
-          <div className="pointer-events-none absolute h-32 w-32 rounded-full bg-amber-400/20 blur-3xl" />
+        <div className="relative mx-auto flex h-44 w-full items-center justify-center overflow-hidden rounded-3xl border border-amber-300/35 bg-black">
           {previewSrc && !failed ? (
             <ChromaVideo
               src={previewSrc}
@@ -294,25 +295,25 @@ function RocketSheet({ room, onClose, onSendGift }) {
 }
 
 function GiftThumb({ amount }) {
+  useAssetsVersion()
   const [ok, setOk] = useState(true)
   const src = url(`gift_${amount}`)
   if (!src || !ok) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-xl bg-white/10 text-pink-300">
+      <div className="flex h-full w-full items-center justify-center rounded-xl bg-black text-pink-300">
         <Gift className="h-6 w-6" />
       </div>
     )
   }
   return (
-    <video
+    <ChromaVideo
       src={src}
-      muted
-      loop
-      autoPlay
-      playsInline
-      preload="metadata"
+      maxSize={140}
+      threshold={16}
+      softness={60}
+      darkBackdrop
       onError={() => setOk(false)}
-      className="h-full w-full object-contain mix-blend-screen"
+      className="h-full w-full object-contain"
     />
   )
 }
@@ -346,6 +347,8 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
   const offRef = useRef(false)
   const micMutedRef = useRef(false)
   const seatBusyRef = useRef(false)
+  const selfEntryQueuedRef = useRef(false)
+  const lastGiftEventAtRef = useRef(0)
 
   useEffect(() => {
     micMutedRef.current = micMuted
@@ -542,12 +545,31 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members' }, load)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${id}` }, load)
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'rooms', filter: `id=eq.${id}` }, () => exit())
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_events', filter: `room_id=eq.${id}` }, e =>
-        setQueue(q => [...q, e.new])
-      )
-      .subscribe(s => {
-        if (s === 'SUBSCRIBED') db.rpc('announce_entry', { p_room: id })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_events', filter: `room_id=eq.${id}` }, e => {
+        const ev = e.new
+        if (ev?.kind === 'entry' && ev?.data?.user === me.id && selfEntryQueuedRef.current) return
+        if (ev?.kind === 'gift') lastGiftEventAtRef.current = Date.now()
+        setQueue(q => [...q, ev])
       })
+      .subscribe(s => {
+        if (s === 'SUBSCRIBED') {
+          db.rpc('announce_entry', { p_room: id }).then(() => {}, () => {})
+        }
+      })
+
+    // Play the user's own entrance animation immediately on room join (even on quick re-entry!)
+    const myEntryBadge = me.equipped_entry || me.badge
+    if (myEntryBadge && url(`entry_${myEntryBadge}`) && !selfEntryQueuedRef.current) {
+      selfEntryQueuedRef.current = true
+      setQueue(q => [
+        ...q,
+        {
+          id: `self-entry-${id}-${Date.now()}`,
+          kind: 'entry',
+          data: { badge: myEntryBadge, user: me.id, name: me.name },
+        },
+      ])
+    }
 
     ;(async () => {
       const { roomData, members } = await load()
@@ -621,9 +643,24 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
     if (error) {
       setMsg(error.message)
     } else {
+      const sentAmt = +giftAmount
+      const sentAt = Date.now()
       setStatus(`Sent ${GIFTS[giftAmount]} gift to ${selectedRecipient.p?.name || 'user'}`)
       setTimeout(() => setStatus(''), 2500)
       setGiftOpen(false)
+      // Fallback: if realtime lags or is blocked, still play the transparent gift animation locally!
+      setTimeout(() => {
+        if (lastGiftEventAtRef.current < sentAt && url(`gift_${sentAmt}`)) {
+          setQueue(q => [
+            ...q,
+            {
+              id: `local-gift-${sentAt}`,
+              kind: 'gift',
+              data: { amount: sentAmt, to: selectedRecipient.p?.name || 'user' },
+            },
+          ])
+        }
+      }, 400)
     }
   }
 
@@ -673,6 +710,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
           return
         }
       }
+      window.dispatchEvent(new Event('ms-room-changed'))
       live.current?.disconnect()
       exit()
     } catch (e) {
@@ -1129,7 +1167,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
                     <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white">
                       <Play className="h-2.5 w-2.5 fill-current" />
                     </span>
-                    <div className="h-12 w-full overflow-hidden rounded-xl bg-black/80">
+                    <div className="h-12 w-full overflow-hidden rounded-xl bg-black">
                       <GiftThumb amount={v} />
                     </div>
                     <p className="w-full truncate text-center text-[11px] font-bold text-white">
@@ -1300,10 +1338,10 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
         </div>
       )}
 
-      {/* Inspect Profile Modal */}
+      {/* Inspect Profile Modal (pure black backdrop matching animated profile theme!) */}
       {view && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
-          <div className="ms-glass-strong max-h-[88dvh] w-full max-w-md overflow-y-auto p-4 anim-sheet-up">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[#faf7ff] p-2 shadow-2xl anim-sheet-up">
             <Profile me={me} id={view} close={() => setView(undefined)} />
           </div>
         </div>
@@ -1334,6 +1372,13 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
         <Overlay
           key={queue[0].id}
           src={clip(queue[0])}
+          label={
+            queue[0].kind === 'entry'
+              ? `${queue[0].data?.name || 'VIP'} entered the room`
+              : queue[0].kind === 'gift'
+                ? `${GIFTS[queue[0].data?.amount] || ''} Gift`
+                : `Rocket Lv.${queue[0].data?.level || 1} Launched!`
+          }
           muted={off}
           done={() => setQueue(q => q.slice(1))}
         />

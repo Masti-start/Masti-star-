@@ -19,6 +19,7 @@ import {
   ShieldOff,
   Sparkles,
   UserPlus,
+  X,
 } from 'lucide-react'
 import { Country, State } from 'country-state-city'
 import { db } from './supabase'
@@ -42,7 +43,7 @@ import {
   Trophy3D,
   Wallet3D,
 } from './GameIcons'
-import { ChromaVideo, Frame, url } from './media'
+import { ChromaVideo, Frame, Overlay, url, useAssetsVersion } from './media'
 import { BADGES } from './assets'
 
 export async function upload(file) {
@@ -66,33 +67,31 @@ export async function upload(file) {
   return db.storage.from('app-assets').getPublicUrl(path).data.publicUrl
 }
 
-function ShowcaseTile({ title, videoKey, badge }) {
+function ShowcaseTile({ title, videoKey, badge, onPreview }) {
+  useAssetsVersion()
   const src = videoKey ? url(videoKey) : ''
   if (!src) return null
-  const isFrame = videoKey.startsWith('frame_')
   return (
-    <div className="space-y-1.5">
-      <p className="font-display text-sm font-bold text-[#2b1f3d]">{title}</p>
-      <div
-        className={`relative h-28 w-28 overflow-hidden rounded-[22px] border-2 shadow-md ${
-          isFrame
-            ? 'border-[#e9d5ff] bg-gradient-to-br from-[#2b1448] via-[#1b0c31] to-[#12071f]'
-            : 'border-[#efe5fa] bg-[#12071f]'
-        }`}
-      >
+    <button
+      type="button"
+      onClick={() => onPreview?.({ src, label: `${title} · ${badge}` })}
+      className="group flex cursor-pointer flex-col items-start gap-2 text-left transition-transform active:scale-95"
+    >
+      <p className="font-display text-sm font-bold text-white">{title}</p>
+      <div className="relative h-32 w-32 overflow-hidden rounded-[22px] border border-amber-300/35 bg-black shadow-lg sm:h-36 sm:w-36">
         <ChromaVideo
           src={src}
-          maxSize={240}
-          threshold={20}
-          softness={74}
+          maxSize={260}
+          threshold={16}
+          softness={64}
           darkBackdrop
-          className="h-full w-full object-contain"
+          className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
         />
-        <span className="absolute inset-x-1.5 bottom-1.5 truncate rounded-full bg-black/65 px-2 py-0.5 text-center font-mono text-[9px] font-bold text-[#fde047]">
+        <span className="absolute inset-x-1.5 bottom-1.5 truncate rounded-full border border-amber-300/30 bg-black/85 px-2 py-0.5 text-center font-mono text-[10px] font-bold text-[#fde047]">
           {badge}
         </span>
       </div>
-    </div>
+    </button>
   )
 }
 
@@ -116,7 +115,12 @@ export default function Profile({
 }) {
   const [p, setP] = useState()
   const [posts, setPosts] = useState([])
-  const [list, setList] = useState()
+  const [list, setList] = useState([])
+  const [listKind, setListKind] = useState(null)
+  const [listLoading, setListLoading] = useState(false)
+  const [listError, setListError] = useState('')
+  const [viewUserId, setViewUserId] = useState()
+  const [previewOverlay, setPreviewOverlay] = useState(null)
   const [edit, setEdit] = useState(false)
   const [detailMode, setDetailMode] = useState(!isHub)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -131,7 +135,7 @@ export default function Profile({
 
   const own = me.id === id
 
-  useEffect(() => {
+  const loadMyRoom = () => {
     if (!own || !isHub) return
     db.from('rooms')
       .select('id, name, level')
@@ -140,7 +144,46 @@ export default function Profile({
       .limit(1)
       .maybeSingle()
       .then(({ data }) => setMyRoom(data || null))
+  }
+
+  useEffect(() => {
+    loadMyRoom()
+    if (!own || !isHub) return
+    const syncRoom = () => loadMyRoom()
+    window.addEventListener('ms-room-changed', syncRoom)
+    return () => window.removeEventListener('ms-room-changed', syncRoom)
   }, [own, isHub, me?.id])
+
+  const openFollowList = async kind => {
+    setListKind(kind)
+    setListLoading(true)
+    setListError('')
+    setList([])
+    try {
+      const { data, error } = await db.rpc('follow_list', {
+        p_id: id,
+        p_following: kind === 'following',
+      })
+      if (error) {
+        setListError(error.message)
+        return
+      }
+      const rows = data || []
+      if (rows.length > 0) {
+        const ids = rows.map(r => r.id)
+        const { data: profs } = await db
+          .from('profiles')
+          .select('id, uid, name, avatar_url, level, badge')
+          .in('id', ids)
+        const byId = new Map((profs || []).map(x => [x.id, x]))
+        setList(rows.map(r => ({ ...r, ...(byId.get(r.id) || {}) })))
+      } else {
+        setList([])
+      }
+    } finally {
+      setListLoading(false)
+    }
+  }
 
   const get = async () => {
     const pv = await db.rpc('profile_view', { p_id: id })
@@ -191,10 +234,129 @@ export default function Profile({
   }
 
   const flag = Country.getCountryByCode(p.country || '')?.flag
-  const entryBadge = own ? me.equipped_entry : p.entry
+  const entryBadge = p.entry || (own ? me.equipped_entry : null) || p.badge
   const frameBadge = p.frame || (own ? me.equipped_frame : null)
 
-  /* PROFILE HUB VIEW (Exact Screenshot 10-10-53-216 with 4-col 3D Pastel Menu Grid!) */
+  // Shared interactive Followers / Following Modal + Nested User Profile Viewer
+  const renderOverlays = () => (
+    <>
+      {listKind && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
+          <div className="w-full max-w-md space-y-3 rounded-[28px] border border-amber-300/25 bg-black p-4 text-white shadow-2xl anim-sheet-up">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+              <h3 className="font-display text-lg font-bold capitalize text-white">
+                {listKind}
+              </h3>
+              <button
+                aria-label="Close list"
+                onClick={() => setListKind(null)}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {listLoading ? (
+              <p className="py-8 text-center text-xs font-semibold text-white/65">Loading…</p>
+            ) : listError ? (
+              <p className="rounded-2xl bg-rose-500/20 px-3 py-2 text-center text-xs font-semibold text-rose-200">
+                {listError}
+              </p>
+            ) : list.length === 0 ? (
+              <p className="py-8 text-center text-xs font-semibold text-white/65">
+                {p.mutual ? `No ${listKind} yet` : 'Follow each other to view this list'}
+              </p>
+            ) : (
+              <div className="max-h-[56dvh] space-y-2 overflow-y-auto pr-1 no-scrollbar">
+                {list.map(u => (
+                  <div
+                    key={u.id}
+                    className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-2.5 transition-colors hover:bg-white/10"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setListKind(null)
+                        setViewUserId(u.id)
+                      }}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
+                    >
+                      <img
+                        src={u.avatar_url || '/logo.png'}
+                        alt={u.name || 'User'}
+                        className="h-11 w-11 shrink-0 rounded-full border border-amber-300/60 object-cover"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-display text-sm font-bold text-white">
+                          {u.name || 'User'}
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-1.5">
+                          {u.uid != null && (
+                            <span className="font-mono text-[10px] text-white/65 tabular-nums">
+                              ID: {u.uid}
+                            </span>
+                          )}
+                          <LevelBadge level={u.level || 1} size="xs" />
+                        </div>
+                      </div>
+                    </button>
+                    {chat && u.id !== me.id && (
+                      <button
+                        aria-label={`Message ${u.name}`}
+                        onClick={() => {
+                          setListKind(null)
+                          chat(u)
+                        }}
+                        className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-teal-400/20 text-teal-200 active:scale-90"
+                      >
+                        <MessageSquare className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setListKind(null)
+                        setViewUserId(u.id)
+                      }}
+                      className="shrink-0 cursor-pointer rounded-full bg-amber-400/20 px-3 py-1.5 text-[11px] font-bold text-[#fde68a] active:scale-95"
+                    >
+                      View
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {viewUserId && (
+        <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/85 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[#faf7ff] p-2 shadow-2xl anim-sheet-up">
+            <Profile
+              me={me}
+              id={viewUserId}
+              chat={u => {
+                setViewUserId(undefined)
+                chat?.(u)
+              }}
+              close={() => setViewUserId(undefined)}
+            />
+          </div>
+        </div>
+      )}
+
+      {previewOverlay && (
+        <Overlay
+          src={previewOverlay.src}
+          label={previewOverlay.label}
+          muted={false}
+          done={() => setPreviewOverlay(null)}
+        />
+      )}
+    </>
+  )
+
+  /* PROFILE HUB VIEW */
   if (own && isHub && !detailMode) {
     const menuItems = [
       { label: 'Wallet', Comp: Wallet3D, onClick: () => openWallet?.('Top-up') },
@@ -272,13 +434,13 @@ export default function Profile({
             {/* 3-Column Stats (Following | Followers | Posts) */}
             <div className="grid grid-cols-3 gap-2 border-t border-white/10 pt-4 text-center">
               {[
-                ['Following', p.following],
-                ['Followers', p.followers],
-                ['Posts', p.posts],
-              ].map(([label, val]) => (
+                ['Following', p.following, () => openFollowList('following')],
+                ['Followers', p.followers, () => openFollowList('followers')],
+                ['Posts', p.posts, () => setDetailMode(true)],
+              ].map(([label, val, onTap]) => (
                 <button
                   key={label}
-                  onClick={() => setDetailMode(true)}
+                  onClick={onTap}
                   className="cursor-pointer rounded-2xl py-1 transition-colors hover:bg-white/10"
                 >
                   <p className="font-display text-xl font-bold text-[#fde68a] tabular-nums">
@@ -374,6 +536,7 @@ export default function Profile({
             </div>
           )}
         </div>
+        {renderOverlays()}
       </div>
     )
   }
@@ -413,20 +576,20 @@ export default function Profile({
         </div>
       </div>
 
-      {/* Main White Curved Showcase Sheet */}
+      {/* Pure Black Profile & Animation Showcase Sheet (crisp white/gold text so animations glow!) */}
       <div className="-mt-12 space-y-5 px-3.5">
-        <div className="ms-glass space-y-4 p-5 pt-3 overflow-visible">
-          <div className="relative -mt-12 h-24 w-24 overflow-visible">
+        <div className="space-y-4 overflow-visible rounded-[28px] border border-amber-300/25 bg-black p-5 pt-3 text-white shadow-[0_18px_40px_-16px_rgba(0,0,0,0.85)]">
+          <div className="relative -mt-12 ml-1 h-24 w-24 overflow-visible">
             <img
               src={p.avatar || '/logo.png'}
               alt={p.name}
-              className="relative z-0 h-24 w-24 rounded-full border-4 border-white object-cover shadow-lg"
+              className="relative z-0 h-24 w-24 rounded-full border-2 border-amber-300/70 object-cover shadow-lg"
             />
-            <Frame badge={frameBadge} sizeClass="h-[145%] w-[145%]" />
+            <Frame dark badge={frameBadge} sizeClass="h-[146%] w-[146%]" />
           </div>
 
           <div className="space-y-1.5">
-            <h2 className="font-display text-2xl font-bold text-[#2b1f3d]">{p.name}</h2>
+            <h2 className="font-display text-2xl font-bold text-white">{p.name}</h2>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 disabled={!own}
@@ -435,11 +598,11 @@ export default function Profile({
               >
                 <LevelBadge level={p.level || 1} size="sm" />
               </button>
-              <span className="rounded-full bg-[#dcfce7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803d]">
+              <span className="rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold text-[#fde68a]">
                 {p.badge}
               </span>
               {p.room_level > 0 && (
-                <span className="rounded-full bg-[#fce7f3] px-2.5 py-0.5 text-[11px] font-bold text-[#be185d]">
+                <span className="rounded-full border border-pink-400/40 bg-pink-500/20 px-2.5 py-0.5 text-[11px] font-bold text-pink-200">
                   Room Lv.{p.room_level}
                 </span>
               )}
@@ -449,20 +612,20 @@ export default function Profile({
                 navigator.clipboard?.writeText(String(p.uid))
                 setMsg('ID copied!')
               }}
-              className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-xs font-semibold text-[#6e6082] hover:text-[#ec4899]"
+              className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-xs font-semibold text-white/75 hover:text-[#fde047]"
             >
               ID: {p.uid}
               <Copy className="h-3.5 w-3.5" />
               {flag && <span className="ml-1">{flag}</span>}
             </button>
             {p.bio && (
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#3f2c5c]">
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-white/85">
                 {p.bio}
               </p>
             )}
             {p.link && p.link.startsWith('https://') && (
               <a
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#ec4899] hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-300 hover:underline"
                 href={p.link}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -474,111 +637,111 @@ export default function Profile({
           </div>
 
           {badges && (
-            <div className="flex flex-wrap gap-2 rounded-2xl border border-[#efe5fa] bg-[#faf7ff] p-3 anim-fade-in">
+            <div className="flex flex-wrap gap-2 rounded-2xl border border-white/15 bg-white/5 p-3 anim-fade-in">
               {[...BADGES.filter(([l]) => p.level >= l).map(b => b[1]), 'Partner'].map(b => (
                 <button
                   key={b}
-                  className="btn-sm"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-300/35 bg-white/10 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-400/20"
                   onClick={() => run(db.rpc('equip_badge', { p: b }))}
                 >
-                  <Award className="h-3.5 w-3.5 text-amber-500" />
+                  <Award className="h-3.5 w-3.5 text-amber-300" />
                   {b}
                 </button>
               ))}
             </div>
           )}
 
-          {/* Inline Stats Row */}
-          <div className="flex items-center gap-5 border-t border-[#f2e8fc] pt-3 text-sm">
+          {/* Inline Clickable Stats Row (opens interactive Followers/Following modal!) */}
+          <div className="flex items-center gap-5 border-t border-white/15 pt-3 text-sm">
             {['following', 'followers'].map(k => (
               <button
                 key={k}
-                disabled={!p.mutual}
-                className="cursor-pointer disabled:cursor-default"
-                onClick={async () =>
-                  setList(
-                    (await db.rpc('follow_list', { p_id: id, p_following: k === 'following' })).data
-                  )
-                }
+                className="cursor-pointer rounded-xl px-2 py-1 transition-colors hover:bg-white/10 active:scale-95"
+                onClick={() => openFollowList(k)}
               >
-                <span className="text-[#6e6082] capitalize">{k} </span>
-                <span className="font-display font-bold text-[#2b1f3d] tabular-nums">{p[k]}</span>
+                <span className="text-white/65 capitalize">{k} </span>
+                <span className="font-display font-bold text-[#fde68a] tabular-nums">{p[k]}</span>
               </button>
             ))}
-            <span>
-              <span className="text-[#6e6082]">Posts </span>
-              <span className="font-display font-bold text-[#2b1f3d] tabular-nums">{p.posts}</span>
+            <span className="px-2 py-1">
+              <span className="text-white/65">Posts </span>
+              <span className="font-display font-bold text-[#fde68a] tabular-nums">{p.posts}</span>
             </span>
           </div>
 
-          {list?.length > 0 && (
-            <div className="space-y-1 rounded-2xl border border-[#efe5fa] bg-[#faf7ff] p-3">
-              {list.map(u => (
-                <p key={u.id} className="text-sm font-medium text-[#2b1f3d]">
-                  {u.name}
-                </p>
-              ))}
+          {/* Entrance & Frames Black Animation Theater */}
+          {!p.locked && (entryBadge || frameBadge) && (
+            <div className="space-y-2.5 rounded-[22px] border border-amber-300/30 bg-black p-4">
+              <p className="font-display text-xs font-bold tracking-wide text-[#fde68a]">
+                ANIMATIONS · TAP TO PREVIEW
+              </p>
+              <div className="flex flex-wrap gap-5">
+                {entryBadge && (
+                  <ShowcaseTile
+                    title="Entrance"
+                    videoKey={`entry_${entryBadge}`}
+                    badge={entryBadge}
+                    onPreview={setPreviewOverlay}
+                  />
+                )}
+                {frameBadge && (
+                  <ShowcaseTile
+                    title="Frame"
+                    videoKey={`frame_${frameBadge}`}
+                    badge={frameBadge}
+                    onPreview={setPreviewOverlay}
+                  />
+                )}
+              </div>
             </div>
           )}
 
-          {/* Pastel CP / Relationship Card matching Screenshot! */}
-          <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#fbcfe8] via-[#fce7f3] to-[#ccfbf1] p-4">
-            <span className="absolute left-1/2 top-0 -translate-x-1/2 rounded-b-xl bg-white px-3 py-0.5 font-display text-[11px] font-bold text-[#db2777] shadow-sm">
+          {/* CP / Relationship Card */}
+          <div className="relative overflow-hidden rounded-[22px] border border-white/15 bg-gradient-to-r from-[#2e0b22] via-[#1c0920] to-[#0a2926] p-4">
+            <span className="absolute left-1/2 top-0 -translate-x-1/2 rounded-b-xl bg-amber-400 px-3 py-0.5 font-display text-[11px] font-bold text-[#2b1500] shadow-sm">
               CP
             </span>
             <div className="mt-2 flex items-center justify-around">
               <img
                 src={p.avatar || '/logo.png'}
                 alt={p.name}
-                className="h-14 w-14 rounded-full border-2 border-white object-cover shadow"
+                className="h-14 w-14 rounded-full border-2 border-amber-300/70 object-cover shadow"
               />
-              <Heart className="h-11 w-11 fill-[#f9a8d4] text-[#f472b6] drop-shadow" />
+              <Heart className="h-11 w-11 fill-pink-400 text-pink-300 drop-shadow" />
               <button
                 onClick={() => {
                   navigator.clipboard?.writeText(`${location.origin}/?ref=${p.uid}`)
                   setMsg('Invite link copied!')
                 }}
-                className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-white/90 text-[#6e6082] shadow transition-transform active:scale-90"
+                className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-2 border-white/30 bg-white/10 text-white shadow transition-transform active:scale-90"
               >
                 <Plus className="h-6 w-6" />
               </button>
             </div>
           </div>
 
-          {/* Entrance & Frames Video Showcase */}
-          {!p.locked && (entryBadge || frameBadge) && (
-            <div className="flex flex-wrap gap-5 pt-1">
-              {entryBadge && (
-                <ShowcaseTile title="Entrance" videoKey={`entry_${entryBadge}`} badge={entryBadge} />
-              )}
-              {frameBadge && (
-                <ShowcaseTile title="Frames" videoKey={`frame_${frameBadge}`} badge={frameBadge} />
-              )}
-            </div>
-          )}
-
-          {/* Medals Section (matching Screenshot gift-box empty state!) */}
-          <div className="space-y-2 border-t border-[#f2e8fc] pt-4">
-            <p className="font-display text-sm font-bold text-[#2b1f3d]">Medals</p>
+          {/* Medals Section */}
+          <div className="space-y-2 border-t border-white/15 pt-4">
+            <p className="font-display text-sm font-bold text-white">Medals</p>
             {p.badge && p.badge !== 'Bronze' ? (
-              <div className="inline-flex items-center gap-2 rounded-2xl bg-[#fdf2f8] px-3.5 py-2">
-                <Award className="h-5 w-5 text-amber-500" />
-                <span className="font-display text-sm font-bold text-[#2b1f3d]">{p.badge}</span>
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-300/35 bg-amber-400/15 px-3.5 py-2">
+                <Award className="h-5 w-5 text-[#fde047]" />
+                <span className="font-display text-sm font-bold text-[#fde68a]">{p.badge}</span>
               </div>
             ) : (
               <div className="flex flex-col items-center gap-1 py-4 text-center">
-                <Sparkles className="h-8 w-8 text-[#f472b6]" />
-                <p className="text-xs font-semibold text-[#8c7ba3]">Nothing here yet</p>
+                <Sparkles className="h-8 w-8 text-pink-300" />
+                <p className="text-xs font-semibold text-white/60">Nothing here yet</p>
               </div>
             )}
           </div>
 
           {/* Other-User Actions (Follow / Message / Report / Block / Unblock) */}
           {!own && (
-            <div className="space-y-2.5 border-t border-[#f2e8fc] pt-3">
+            <div className="space-y-2.5 border-t border-white/15 pt-3">
               <div className="flex flex-wrap gap-2">
                 <button
-                  className={p.follow == null ? 'btn-gold-sm' : 'btn-sm'}
+                  className={p.follow == null ? 'btn-gold-sm' : 'inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-xs font-bold text-white'}
                   disabled={p.follow != null}
                   onClick={() => run(db.from('follows').insert({ followee: id }))}
                 >
@@ -591,16 +754,22 @@ export default function Profile({
                     Message
                   </button>
                 )}
-                <button className="btn-sm" onClick={() => setReportOpen(v => !v)}>
+                <button
+                  className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white/90"
+                  onClick={() => setReportOpen(v => !v)}
+                >
                   <Flag className="h-3.5 w-3.5" />
                   Report
                 </button>
-                <button className="btn-sm" onClick={() => setBlockConfirm(v => !v)}>
+                <button
+                  className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white/90"
+                  onClick={() => setBlockConfirm(v => !v)}
+                >
                   <Ban className="h-3.5 w-3.5" />
                   Block
                 </button>
                 <button
-                  className="btn-sm"
+                  className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white/90"
                   onClick={() => run(db.from('blocks').delete().eq('blocked', id))}
                 >
                   <ShieldOff className="h-3.5 w-3.5" />
@@ -610,13 +779,13 @@ export default function Profile({
               {reportOpen && (
                 <div className="flex gap-2">
                   <input
-                    className="field"
+                    className="min-h-[42px] flex-1 rounded-2xl border border-white/20 bg-white/10 px-3.5 text-sm text-white placeholder:text-white/50 focus:border-amber-300 focus:outline-none"
                     placeholder="What happened?"
                     value={reportText}
                     onChange={e => setReportText(e.target.value)}
                   />
                   <button
-                    className="btn-gold-sm min-h-[44px] shrink-0 px-4"
+                    className="btn-gold-sm min-h-[42px] shrink-0 px-4"
                     disabled={!reportText.trim()}
                     onClick={async () => {
                       await run(db.from('reports').insert({ target: id, reason: reportText.trim() }))
@@ -629,7 +798,7 @@ export default function Profile({
                 </div>
               )}
               {blockConfirm && (
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-rose-400/50 bg-rose-950/60 p-3 text-sm text-rose-100">
                   <span>Block this user?</span>
                   <div className="flex gap-2">
                     <button
@@ -651,8 +820,8 @@ export default function Profile({
           )}
 
           {p.locked && (
-            <div className="flex items-center justify-center gap-2 rounded-2xl bg-[#faf5ff] p-3 text-sm font-medium text-[#6e6082]">
-              <Lock className="h-4 w-4 text-[#ec4899]" />
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 p-3 text-sm font-medium text-white/75">
+              <Lock className="h-4 w-4 text-pink-300" />
               This account is private
             </div>
           )}
@@ -760,6 +929,7 @@ export default function Profile({
           </div>
         )}
       </div>
+      {renderOverlays()}
     </div>
   )
 }

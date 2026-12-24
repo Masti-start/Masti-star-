@@ -30,7 +30,7 @@ export const PATHS: Record<string, string> = {
     }).map(([v, n]) => [`gift_${v}`, `gifts/${n}.mp4`])
   ),
   ...Object.fromEntries(
-    [1, 2, 3, 4, 5].map(n => [`rocket_${n}`, `vip-cards/rocket/Level ${n} Rocket.mp4`])
+    [1, 2, 3, 4, 5].map(n => [`rocket_${n}`, `vip-cards/Rocket/Level ${n} Rocket.mp4`])
   ),
   ...Object.fromEntries(
     BADGES.flatMap(([, b]) => [

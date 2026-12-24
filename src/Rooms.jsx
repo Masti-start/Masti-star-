@@ -201,6 +201,7 @@ export default function Rooms({
       }
       setConfirmDelete(false)
       setMyRoom(null)
+      window.dispatchEvent(new Event('ms-room-changed'))
       await loadRooms()
     } catch (e) {
       setMsg(e.message || 'Could not delete room')
@@ -217,12 +218,13 @@ export default function Rooms({
     }
     const { data, error } = await db.rpc('create_room', { p_name: name.trim(), p_pass: newPass })
     if (error) return setMsg(error.message)
-    await db.rpc('set_member_invite', { p_room: data, p_on: invites })
+    await db.rpc('set_member_invite', { p_room: data, p_on: invites }).then(() => {}, () => {})
     const r = await db.rpc('join_room', { p_room: data, p_pass: newPass })
     if (r.error) return setMsg(r.error.message)
     setName('')
     setNewPass('')
     setCreateOpen?.(false)
+    window.dispatchEvent(new Event('ms-room-changed'))
     await loadMyRoom()
     setOpen({ id: data, seat: true })
   }
@@ -500,7 +502,7 @@ export default function Rooms({
             onClick: onOpenLeaderboard,
           },
           {
-            label: 'Room',
+            label: myRoom ? 'My Room' : 'Create',
             img: GAME_ASSETS.portalRoom,
             tone: 'from-[#10306d] to-[#0a1b3f]',
             onClick: () => setCreateOpen?.(true),
@@ -530,6 +532,29 @@ export default function Rooms({
           </button>
         ))}
       </div>
+
+      {/* Clear Create Room / My Room Action Bar visible to every user */}
+      <button
+        onClick={() => setCreateOpen?.(true)}
+        className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[20px] border border-pink-200 bg-gradient-to-r from-[#fff1f6] via-white to-[#f0fdfa] px-3.5 py-2.5 text-left shadow-sm transition-transform active:scale-[0.98]"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#f472b6] to-[#ec4899] text-white shadow">
+            <Mic className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-display text-sm font-bold text-[#2b1f3d]">
+              {myRoom ? `My Room · ${myRoom.name}` : 'Create Your Voice Room'}
+            </p>
+            <p className="truncate text-[11px] font-medium text-[#6e6082]">
+              {myRoom ? `ID: ${myRoom.id} · Tap to enter or delete` : 'Anyone can launch a live party room'}
+            </p>
+          </div>
+        </div>
+        <span className="shrink-0 rounded-full bg-gradient-to-r from-[#f472b6] to-[#ec4899] px-3.5 py-1.5 font-display text-xs font-bold text-white shadow">
+          {myRoom ? 'Manage' : '+ Create'}
+        </span>
+      </button>
 
       {/* Country Filter Pills (functional live filter!) */}
       <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
@@ -859,8 +884,8 @@ export default function Rooms({
       )}
       {/* View Searched Person Profile Modal */}
       {viewPersonId && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
-          <div className="ms-glass-strong max-h-[88dvh] w-full max-w-md overflow-y-auto p-4 anim-sheet-up">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[#faf7ff] p-2 shadow-2xl anim-sheet-up">
             <Profile
               me={me}
               id={viewPersonId}

@@ -73,7 +73,7 @@
 
   /* Dark Card for Voice Room Sheets */
   .ms-dark-sheet {
-    @apply rounded-t-[30px] border-t border-white/15 bg-[#120b22]/96 text-white shadow-[0_-20px_50px_rgba(0,0,0,0.65)] backdrop-blur-2xl;
+    @apply rounded-t-[30px] border-t border-white/15 bg-black/95 text-white shadow-[0_-20px_50px_rgba(0,0,0,0.85)] backdrop-blur-2xl;
   }
 
   /* Royal Gold VIP / SVIP Card */
@@ -195,12 +195,11 @@
     border-radius: 9999px;
   }
 
-  /* Dark Voice Room Stage (cosmic obsidian matching screenshots!) */
+  /* Pure Black Voice Room Stage (seamless blending for all transparent animations!) */
   .ms-room-stage {
     background:
-      radial-gradient(circle at 50% 18%, rgba(124, 58, 237, 0.24), transparent 52%),
-      radial-gradient(circle at 80% 70%, rgba(236, 72, 153, 0.14), transparent 45%),
-      #06040b;
+      radial-gradient(circle at 50% 14%, rgba(124, 58, 237, 0.14), transparent 44%),
+      #000000;
     color: #ffffff;
   }
 
