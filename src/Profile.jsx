@@ -13,6 +13,7 @@ import {
   Lock,
   LogOut,
   MessageSquare,
+  Mic,
   Pencil,
   Plus,
   ShieldOff,
@@ -22,6 +23,7 @@ import {
 import { Country, State } from 'country-state-city'
 import { db } from './supabase'
 import { GAME_ASSETS } from './gameAssets'
+import MicPermissionPanel from './MicPermission'
 import {
   Backpack3D,
   CoinSeller3D,
@@ -107,6 +109,7 @@ export default function Profile({
   openWorld,
   openPost,
   openStory,
+  openCreateRoom,
   openBell,
   themeFx,
   toggleThemeFx,
@@ -124,8 +127,20 @@ export default function Profile({
   const [blockConfirm, setBlockConfirm] = useState(false)
   const [commentPostId, setCommentPostId] = useState()
   const [commentText, setCommentText] = useState('')
+  const [myRoom, setMyRoom] = useState(null)
 
   const own = me.id === id
+
+  useEffect(() => {
+    if (!own || !isHub) return
+    db.from('rooms')
+      .select('id, name, level')
+      .eq('owner', me.id)
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => setMyRoom(data || null))
+  }, [own, isHub, me?.id])
 
   const get = async () => {
     const pv = await db.rpc('profile_view', { p_id: id })
@@ -273,6 +288,31 @@ export default function Profile({
                 </button>
               ))}
             </div>
+
+            {/* Prominent Create Room / My Room Action (1 Room Per Account!) */}
+            {openCreateRoom && (
+              <button
+                onClick={openCreateRoom}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-amber-300/45 bg-gradient-to-r from-[#2c124c] via-[#3c1456] to-[#1f1038] px-4 py-3 text-left shadow-lg transition-transform active:scale-[0.98]"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#f472b6] to-[#ec4899] text-white shadow">
+                    <Mic className="h-5 w-5" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-display text-sm font-bold text-white">
+                      {myRoom ? `My Room · ${myRoom.name}` : 'Create My Voice Room'}
+                    </p>
+                    <p className="truncate text-[11px] text-amber-200/80">
+                      {myRoom ? `ID: ${myRoom.id} · Tap to enter or delete` : 'Launch your own live party room (1 per user)'}
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-full bg-gradient-to-b from-[#fef08a] to-[#f59e0b] px-3 py-1 font-display text-[11px] font-bold text-[#311600]">
+                  {myRoom ? 'Manage' : '+ Create'}
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -302,10 +342,11 @@ export default function Profile({
             ))}
           </div>
 
-          {/* Settings Quick Drawer */}
+          {/* Settings Quick Drawer (includes Microphone Permission recovery!) */}
           {settingsOpen && (
-            <div className="ms-glass space-y-2.5 p-4 anim-fade-up">
+            <div className="ms-glass space-y-3 p-4 anim-fade-up">
               <p className="font-display text-sm font-bold text-[#2b1f3d]">Settings & Account</p>
+              <MicPermissionPanel />
               <div className="grid grid-cols-2 gap-2">
                 <button className="btn-sm min-h-[40px]" onClick={() => setEdit(true)}>
                   <Pencil className="h-3.5 w-3.5 text-[#ec4899]" />

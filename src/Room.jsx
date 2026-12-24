@@ -32,6 +32,7 @@ import { Country } from 'country-state-city'
 import { db } from './supabase'
 import Profile from './Profile'
 import Games from './Games'
+import MicPermissionPanel from './MicPermission'
 import { RoomChat } from './social'
 import { GAME_ASSETS } from './gameAssets'
 import { LevelBadge, RoomGift3D } from './GameIcons'
@@ -864,9 +865,17 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
               </p>
             )}
             {msg && (
-              <p role="alert" className="rounded-xl bg-rose-500/20 px-3 py-1.5 text-center text-xs font-semibold text-rose-200">
-                {msg}
-              </p>
+              <div role="alert" className="flex flex-wrap items-center justify-center gap-2 rounded-xl bg-rose-500/20 px-3 py-1.5 text-center text-xs font-semibold text-rose-200">
+                <span>{msg}</span>
+                {msg.toLowerCase().includes('microphone') && (
+                  <button
+                    onClick={() => setMoreOpen(true)}
+                    className="cursor-pointer rounded-full bg-emerald-400 px-2.5 py-0.5 text-[11px] font-bold text-[#052e22]"
+                  >
+                    Turn On Mic
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}
@@ -1178,6 +1187,15 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
                 {mine.muted ? ' · muted by host' : ''}
               </p>
             )}
+            <MicPermissionPanel
+              dark
+              onGranted={() => {
+                setMsg('')
+                setMicMuted(false)
+                micMutedRef.current = false
+                mic()
+              }}
+            />
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 className="btn-mint-sm min-h-[44px]"

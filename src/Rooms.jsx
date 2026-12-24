@@ -5,23 +5,27 @@ import {
   Globe,
   KeyRound,
   Lock,
+  MessageSquare,
   Mic,
   Plus,
   Search,
   Sparkles,
   Trash2,
+  User,
   Users,
   X,
 } from 'lucide-react'
 import { Country } from 'country-state-city'
 import { db } from './supabase'
 import { GAME_ASSETS } from './gameAssets'
-import { DailyCal3D, RankMedallion } from './GameIcons'
+import { DailyCal3D, LevelBadge, RankMedallion } from './GameIcons'
+import Profile from './Profile'
 import Room from './Room'
 
 export default function Rooms({
   me,
   jump,
+  chat,
   createOpen,
   setCreateOpen,
   searchOpen,
@@ -36,8 +40,12 @@ export default function Rooms({
   const [rooms, setRooms] = useState([])
   const [loading, setLoading] = useState(true)
   const [countryFilter, setCountryFilter] = useState('ALL')
+  const [searchMode, setSearchMode] = useState('rooms')
   const [q, setQ] = useState('')
   const [found, setFound] = useState()
+  const [foundUsers, setFoundUsers] = useState([])
+  const [searching, setSearching] = useState(false)
+  const [viewPersonId, setViewPersonId] = useState()
   const [pass, setPass] = useState('')
   const [passModal, setPassModal] = useState()
   const [name, setName] = useState('')
@@ -121,17 +129,39 @@ export default function Rooms({
     }
   }, [jump])
 
-  const search = async (rid = q) => {
-    if (!String(rid).trim()) return
+  const search = async (raw = q, mode = searchMode) => {
+    const term = String(raw).trim()
+    if (!term) return
     setMsg('')
-    const { data, error } = await db
-      .from('rooms')
-      .select('*, host:profiles!rooms_owner_fkey(name,avatar_url,country)')
-      .eq('id', rid)
-      .maybeSingle()
-    if (error) return setMsg(error.message)
-    setFound(data)
-    setMsg(data ? '' : 'No room found with that ID')
+    setSearching(true)
+    try {
+      const isNum = /^\d+$/.test(term)
+      if (mode === 'people') {
+        setFound(undefined)
+        let query = db
+          .from('profiles')
+          .select('id, uid, name, avatar_url, level, country, badge')
+          .limit(12)
+        query = isNum ? query.eq('uid', +term) : query.ilike('name', `%${term}%`)
+        const { data, error } = await query
+        if (error) return setMsg(error.message)
+        setFoundUsers(data || [])
+        setMsg(data?.length ? '' : 'No person found with that ID or name')
+      } else {
+        setFoundUsers([])
+        let query = db
+          .from('rooms')
+          .select('*, host:profiles!rooms_owner_fkey(name,avatar_url,country)')
+          .limit(1)
+        query = isNum ? query.eq('id', +term) : query.ilike('name', `%${term}%`)
+        const { data, error } = await query.maybeSingle()
+        if (error) return setMsg(error.message)
+        setFound(data)
+        setMsg(data ? '' : 'No room found with that ID or name')
+      }
+    } finally {
+      setSearching(false)
+    }
   }
 
   const enter = async (id, seat = true, p = pass) => {
@@ -234,43 +264,155 @@ export default function Rooms({
 
   return (
     <section className="relative space-y-4 anim-fade-in">
-      {/* Collapsible Search by Room ID Bar */}
+      {/* Dual-Mode Search Bar: Search Rooms (ID/name) OR People (UID/name) */}
       {searchOpen && (
-        <form
-          onSubmit={e => {
-            e.preventDefault()
-            if (q.length >= 4) search()
-          }}
-          className="ms-glass flex items-center gap-2 p-2.5 anim-scale-in"
-        >
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#ec4899]" />
-            <input
-              className="field rounded-full bg-[#faf5ff] pl-10 font-mono tabular-nums"
-              inputMode="numeric"
-              placeholder="Enter Room ID (5–7 digits)"
-              value={q}
-              onChange={e => {
-                setQ(e.target.value.replace(/\D/g, '').slice(0, 7))
-                if (!e.target.value) setFound(undefined)
+        <div className="ms-glass space-y-2.5 p-3 anim-scale-in">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-1 items-center gap-1 rounded-full bg-[#f4ecfc] p-1">
+              {[
+                ['rooms', 'Rooms', Mic],
+                ['people', 'People', User],
+              ].map(([m, label, Icon]) => {
+                const active = searchMode === m
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setSearchMode(m)
+                      setFound(undefined)
+                      setFoundUsers([])
+                      setMsg('')
+                      if (q.trim()) search(q, m)
+                    }}
+                    className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-bold transition-all ${
+                      active
+                        ? 'bg-gradient-to-r from-[#f472b6] to-[#ec4899] text-white shadow'
+                        : 'text-[#6e6082] hover:text-[#2b1f3d]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+            <button
+              type="button"
+              aria-label="Close search"
+              onClick={() => {
+                setSearchOpen?.(false)
+                setFound(undefined)
+                setFoundUsers([])
+                setMsg('')
               }}
-            />
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button type="submit" className="btn-gold-sm min-h-[42px] shrink-0 px-4">
-            Join
-          </button>
-          <button
-            type="button"
-            aria-label="Close search"
-            onClick={() => {
-              setSearchOpen?.(false)
-              setFound(undefined)
+          <form
+            onSubmit={e => {
+              e.preventDefault()
+              search()
             }}
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
+            className="flex items-center gap-2"
           >
-            <X className="h-4 w-4" />
-          </button>
-        </form>
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#ec4899]" />
+              <input
+                className="field rounded-full bg-[#faf5ff] pl-10"
+                inputMode="text"
+                placeholder={
+                  searchMode === 'people'
+                    ? 'Enter Person ID (UID) or name'
+                    : 'Enter Room ID or room name'
+                }
+                value={q}
+                onChange={e => {
+                  setQ(e.target.value)
+                  if (!e.target.value.trim()) {
+                    setFound(undefined)
+                    setFoundUsers([])
+                  }
+                }}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={searching || !q.trim()}
+              className="btn-gold-sm min-h-[42px] shrink-0 px-4"
+            >
+              {searching ? '…' : searchMode === 'people' ? 'Find' : 'Join'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Found People Results */}
+      {foundUsers.length > 0 && (
+        <div className="ms-glass space-y-2 p-3.5 anim-scale-in">
+          <div className="flex items-center justify-between px-1">
+            <p className="font-display text-sm font-bold text-[#2b1f3d]">
+              People Found ({foundUsers.length})
+            </p>
+            <button
+              aria-label="Clear results"
+              onClick={() => setFoundUsers([])}
+              className="text-xs font-bold text-[#8c7ba3] hover:text-[#ec4899]"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="space-y-2">
+            {foundUsers.map(u => {
+              const uFlag = Country.getCountryByCode(u.country || '')?.flag
+              return (
+                <div
+                  key={u.id}
+                  className="flex items-center gap-3 rounded-2xl border border-[#efe5fa] bg-[#faf7ff] p-2.5"
+                >
+                  <img
+                    src={u.avatar_url || '/logo.png'}
+                    alt={u.name}
+                    className="h-12 w-12 shrink-0 rounded-full border-2 border-[#f9a8d4] object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate font-display text-sm font-bold text-[#2b1f3d]">
+                        {u.name}
+                      </p>
+                      {uFlag && <span className="text-xs">{uFlag}</span>}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <span className="font-mono text-[11px] font-semibold text-[#6e6082] tabular-nums">
+                        ID: {u.uid}
+                      </span>
+                      <LevelBadge level={u.level || 1} size="xs" />
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {chat && u.id !== me.id && (
+                      <button
+                        aria-label={`Message ${u.name}`}
+                        onClick={() => chat(u)}
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#e0f7f4] text-[#0d9488] active:scale-90"
+                      >
+                        <MessageSquare className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setViewPersonId(u.id)}
+                      className="btn-sm min-h-[36px] px-3 text-[11px]"
+                    >
+                      Profile
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
       )}
 
       {/* Found Room Spotlight */}
@@ -712,6 +854,22 @@ export default function Rooms({
               </>
             )}
             {msg && <p role="alert" className="ms-alert">{msg}</p>}
+          </div>
+        </div>
+      )}
+      {/* View Searched Person Profile Modal */}
+      {viewPersonId && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
+          <div className="ms-glass-strong max-h-[88dvh] w-full max-w-md overflow-y-auto p-4 anim-sheet-up">
+            <Profile
+              me={me}
+              id={viewPersonId}
+              chat={u => {
+                setViewPersonId(undefined)
+                chat?.(u)
+              }}
+              close={() => setViewPersonId(undefined)}
+            />
           </div>
         </div>
       )}

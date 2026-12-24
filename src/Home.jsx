@@ -325,6 +325,7 @@ export default function Home({ me, done }) {
               <Rooms
                 me={me}
                 jump={jump}
+                chat={chat}
                 createOpen={createOpen}
                 setCreateOpen={setCreateOpen}
                 searchOpen={searchOpen}
@@ -357,6 +358,11 @@ export default function Home({ me, done }) {
               openWorld={() => setPage('World')}
               openPost={() => setPage('Post')}
               openStory={() => setPage('Story')}
+              openCreateRoom={() => {
+                setPage('Home')
+                setTab('Popular')
+                setCreateOpen(true)
+              }}
               openBell={() => {
                 enablePush().catch(console.warn)
                 setPage('Bell')
