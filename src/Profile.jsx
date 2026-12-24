@@ -208,34 +208,27 @@ export default function Profile({
 
     return (
       <div className="relative min-h-dvh pb-6 anim-fade-in">
-        {/* Dreamy Pastel Cloud Header */}
-        <div className="relative overflow-hidden px-4 pb-6 pt-6">
-          <img
-            src={GAME_ASSETS.pastelCloudBg}
-            alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
-          />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#faf7ff]" />
-
-          <div className="relative z-10 space-y-5">
+        {/* Sleek Pure Black Profile Hub Header (frame blends seamlessly with zero dark box!) */}
+        <div className="relative overflow-hidden rounded-b-[32px] bg-black px-5 pb-7 pt-8 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.75)]">
+          <div className="relative z-10 space-y-6">
             {/* User Header Row */}
             <button
               onClick={() => setDetailMode(true)}
-              className="flex w-full cursor-pointer items-center gap-3.5 text-left transition-transform active:scale-[0.99]"
+              className="flex w-full cursor-pointer items-center gap-4 text-left transition-transform active:scale-[0.99]"
             >
-              <div className="relative h-20 w-20 shrink-0 overflow-visible">
+              <div className="relative ml-1 h-20 w-20 shrink-0 overflow-visible">
                 <img
                   src={p.avatar || '/logo.png'}
                   alt={p.name}
-                  className="h-20 w-20 rounded-full border-[3px] border-white object-cover shadow-md"
+                  className="h-20 w-20 rounded-full border-2 border-amber-300/50 object-cover shadow-md"
                 />
-                <Frame badge={frameBadge} sizeClass="h-[145%] w-[145%]" />
+                <Frame dark badge={frameBadge} sizeClass="h-[145%] w-[145%]" />
               </div>
-              <div className="min-w-0 flex-1 space-y-1">
-                <h2 className="truncate font-display text-xl font-bold text-[#2b1f3d]">
+              <div className="min-w-0 flex-1 space-y-1.5 pl-1">
+                <h2 className="truncate font-display text-xl font-bold text-white">
                   {p.name}
                 </h2>
-                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#6e6082]">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-white/75">
                   <span
                     role="button"
                     tabIndex={0}
@@ -244,7 +237,7 @@ export default function Profile({
                       navigator.clipboard?.writeText(String(p.uid))
                       setMsg('ID copied!')
                     }}
-                    className="inline-flex items-center gap-1 font-mono tabular-nums hover:text-[#ec4899]"
+                    className="inline-flex items-center gap-1 font-mono tabular-nums hover:text-[#fde047]"
                   >
                     ID: {p.uid}
                     <Copy className="h-3 w-3" />
@@ -253,16 +246,16 @@ export default function Profile({
                 </div>
                 <div className="flex items-center gap-2">
                   <LevelBadge level={p.level || 1} size="xs" />
-                  <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold text-[#7c3aed] shadow-sm">
+                  <span className="rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold text-[#fde68a]">
                     {p.badge}
                   </span>
                 </div>
               </div>
-              <ChevronRight className="h-6 w-6 shrink-0 text-[#6e6082]" />
+              <ChevronRight className="h-6 w-6 shrink-0 text-white/75" />
             </button>
 
             {/* 3-Column Stats (Following | Followers | Posts) */}
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-3 gap-2 border-t border-white/10 pt-4 text-center">
               {[
                 ['Following', p.following],
                 ['Followers', p.followers],
@@ -271,12 +264,12 @@ export default function Profile({
                 <button
                   key={label}
                   onClick={() => setDetailMode(true)}
-                  className="cursor-pointer rounded-2xl py-1 transition-colors hover:bg-white/40"
+                  className="cursor-pointer rounded-2xl py-1 transition-colors hover:bg-white/10"
                 >
-                  <p className="font-display text-xl font-bold text-[#2b1f3d] tabular-nums">
+                  <p className="font-display text-xl font-bold text-[#fde68a] tabular-nums">
                     {val}
                   </p>
-                  <p className="text-xs font-semibold text-[#6e6082]">{label}</p>
+                  <p className="text-xs font-semibold text-white/65">{label}</p>
                 </button>
               ))}
             </div>
@@ -284,7 +277,7 @@ export default function Profile({
         </div>
 
         {/* 4-Column Game-World Menu Grid Card */}
-        <div className="px-3.5 space-y-3">
+        <div className="mt-3.5 px-3.5 space-y-3">
           {msg && <p role="status" className="ms-status text-center">{msg}</p>}
 
           <div className="ms-glass grid grid-cols-4 gap-x-2 gap-y-5 px-3 py-5 text-center">
