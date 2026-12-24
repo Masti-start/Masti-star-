@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { memo, useEffect, useRef, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import { PATHS } from './assets'
 import { db } from './supabase'
@@ -44,19 +44,22 @@ export const clip = e =>
         : `rocket_${e.data?.level}`
   )
 
-// Converts black-background MP4 frame/effect videos into crisp real-time alpha transparency
-// so frames show cleanly over BOTH light pastel skies AND dark voice rooms with zero black box.
-export function ChromaVideo({
+// Converts black-background MP4 frame/rocket/effect videos into crisp, silky-smooth
+// real-time alpha transparency. When autoCrop is enabled, empty black padding around
+// the artwork is trimmed symmetrically around the video center so frames burst boldly
+// outward around avatars instead of shrinking inside the circle.
+export const ChromaVideo = memo(function ChromaVideo({
   src,
   className = '',
-  maxSize = 220,
-  threshold = 18,
-  softness = 72,
+  maxSize = 240,
+  threshold = 14,
+  softness = 64,
+  autoCrop = false,
   radialHole = false,
   darkBackdrop = false,
+  onError: onMediaError,
 }) {
   const canvasRef = useRef(null)
-  const videoRef = useRef(null)
   const [fallback, setFallback] = useState(false)
   const [ready, setReady] = useState(false)
 
@@ -67,8 +70,13 @@ export function ChromaVideo({
 
     let active = true
     let rafId = 0
+    let rvfcId = 0
     let tainted = false
     let markedReady = false
+    let useRvfc = false
+    let cropSampleCount = 0
+    // Symmetric bounding radius (in fraction of video half-dimension) from center
+    let cropHalfPx = 0
 
     const video = document.createElement('video')
     video.crossOrigin = 'anonymous'
@@ -81,28 +89,104 @@ export function ChromaVideo({
     video.setAttribute('playsinline', '')
     video.setAttribute('webkit-playsinline', '')
     video.setAttribute('muted', '')
-    videoRef.current = video
 
     const off = document.createElement('canvas')
     const offCtx = off.getContext('2d', { willReadFrequently: true })
+    const outWork = document.createElement('canvas')
+    const outWorkCtx = outWork.getContext('2d')
 
-    const draw = () => {
+    const scheduleNext = () => {
+      if (!active || tainted) return
+      if (useRvfc && typeof video.requestVideoFrameCallback === 'function') {
+        rvfcId = video.requestVideoFrameCallback(() => renderFrame())
+      } else {
+        rafId = requestAnimationFrame(() => renderFrame())
+      }
+    }
+
+    const renderFrame = () => {
       if (!active || tainted) return
       const canvas = canvasRef.current
-      if (!canvas || !offCtx || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
-        rafId = requestAnimationFrame(draw)
+      if (!canvas || !offCtx || !outWorkCtx || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+        rafId = requestAnimationFrame(() => renderFrame())
         return
       }
 
       const vw = video.videoWidth
       const vh = video.videoHeight
-      const scale = Math.min(1, maxSize / Math.max(vw, vh))
-      const w = Math.max(1, Math.round(vw * scale))
-      const h = Math.max(1, Math.round(vh * scale))
 
-      if (off.width !== w || off.height !== h) {
-        off.width = w
-        off.height = h
+      // Sample symmetric content radius on the first few decoded frames to trim black padding
+      let sx = 0
+      let sy = 0
+      let sw = vw
+      let sh = vh
+
+      if (autoCrop) {
+        const probeSize = 96
+        if (cropSampleCount < 6) {
+          const pScale = probeSize / Math.max(vw, vh)
+          const pw = Math.max(1, Math.round(vw * pScale))
+          const ph = Math.max(1, Math.round(vh * pScale))
+          if (off.width !== pw || off.height !== ph) {
+            off.width = pw
+            off.height = ph
+          }
+          try {
+            offCtx.drawImage(video, 0, 0, pw, ph)
+            const pd = offCtx.getImageData(0, 0, pw, ph).data
+            const cx = pw * 0.5
+            const cy = ph * 0.5
+            let maxDist = 0
+            let foundAny = false
+            for (let y = 0; y < ph; y++) {
+              const dy = Math.abs(y - cy)
+              for (let x = 0; x < pw; x++) {
+                const idx = (y * pw + x) * 4
+                const lum = pd[idx] > pd[idx + 1]
+                  ? (pd[idx] > pd[idx + 2] ? pd[idx] : pd[idx + 2])
+                  : (pd[idx + 1] > pd[idx + 2] ? pd[idx + 1] : pd[idx + 2])
+                if (lum > threshold + 18) {
+                  foundAny = true
+                  const dx = Math.abs(x - cx)
+                  const dist = dx > dy ? dx : dy
+                  if (dist > maxDist) maxDist = dist
+                }
+              }
+            }
+            if (foundAny && maxDist > probeSize * 0.14) {
+              const fullHalf = (maxDist / pScale) * 1.06
+              const minAllowed = Math.min(vw, vh) * 0.28
+              const clamped = Math.max(minAllowed, Math.min(Math.max(vw, vh) * 0.5, fullHalf))
+              if (clamped > cropHalfPx) cropHalfPx = clamped
+              cropSampleCount++
+            }
+          } catch {
+            tainted = true
+            if (active) setFallback(true)
+            return
+          }
+        }
+
+        if (cropHalfPx > 0) {
+          const cxV = vw * 0.5
+          const cyV = vh * 0.5
+          const side = Math.min(cropHalfPx * 2, Math.min(vw, vh))
+          // If the artwork fits wider than min(vw, vh), keep square centered around video
+          const halfSide = side * 0.5
+          sx = Math.max(0, cxV - halfSide)
+          sy = Math.max(0, cyV - halfSide)
+          sw = Math.min(vw - sx, side)
+          sh = Math.min(vh - sy, side)
+        }
+      }
+
+      const scale = Math.min(1, maxSize / Math.max(sw, sh))
+      const w = Math.max(1, Math.round(sw * scale))
+      const h = Math.max(1, Math.round(sh * scale))
+
+      if (outWork.width !== w || outWork.height !== h) {
+        outWork.width = w
+        outWork.height = h
       }
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w
@@ -110,8 +194,9 @@ export function ChromaVideo({
       }
 
       try {
-        offCtx.drawImage(video, 0, 0, w, h)
-        const frame = offCtx.getImageData(0, 0, w, h)
+        outWorkCtx.clearRect(0, 0, w, h)
+        outWorkCtx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h)
+        const frame = outWorkCtx.getImageData(0, 0, w, h)
         const d = frame.data
         const invSoft = 1 / Math.max(1, softness)
 
@@ -128,8 +213,8 @@ export function ChromaVideo({
             const a = Math.min(255, Math.round(alphaNorm * 255))
             d[i + 3] = a
             // Gently un-premultiply darker edge pixels so glowing halos stay vibrant over white skies
-            if (alphaNorm < 0.99 && alphaNorm > 0.05) {
-              const boost = Math.min(2.2, 1 / (alphaNorm + 0.12))
+            if (alphaNorm < 0.99 && alphaNorm > 0.06) {
+              const boost = Math.min(2.1, 1 / (alphaNorm + 0.14))
               d[i] = r * boost > 255 ? 255 : Math.round(r * boost)
               d[i + 1] = g * boost > 255 ? 255 : Math.round(g * boost)
               d[i + 2] = b * boost > 255 ? 255 : Math.round(b * boost)
@@ -152,26 +237,38 @@ export function ChromaVideo({
         return
       }
 
-      rafId = requestAnimationFrame(draw)
+      scheduleNext()
     }
 
     const onError = () => {
+      onMediaError?.()
       if (active) setFallback(true)
     }
 
     video.addEventListener('error', onError)
     video.play().catch(() => {})
-    rafId = requestAnimationFrame(draw)
+
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      useRvfc = true
+      rvfcId = video.requestVideoFrameCallback(() => renderFrame())
+    } else {
+      rafId = requestAnimationFrame(() => renderFrame())
+    }
 
     return () => {
       active = false
       cancelAnimationFrame(rafId)
+      if (useRvfc && typeof video.cancelVideoFrameCallback === 'function') {
+        try {
+          video.cancelVideoFrameCallback(rvfcId)
+        } catch {}
+      }
       video.removeEventListener('error', onError)
       video.pause()
       video.removeAttribute('src')
       video.load()
     }
-  }, [src, maxSize, threshold, softness])
+  }, [src, maxSize, threshold, softness, autoCrop])
 
   if (!src) return null
 
@@ -180,9 +277,9 @@ export function ChromaVideo({
       radialHole && !darkBackdrop
         ? {
             WebkitMaskImage:
-              'radial-gradient(circle, transparent 34%, black 46%, black 88%, transparent 100%)',
+              'radial-gradient(circle, transparent 30%, black 42%, black 96%, transparent 100%)',
             maskImage:
-              'radial-gradient(circle, transparent 34%, black 46%, black 88%, transparent 100%)',
+              'radial-gradient(circle, transparent 30%, black 42%, black 96%, transparent 100%)',
           }
         : undefined
     return (
@@ -206,23 +303,31 @@ export function ChromaVideo({
       className={`${className} transition-opacity duration-200 ${ready ? 'opacity-100' : 'opacity-0'}`}
     />
   )
-}
+})
 
-export const Frame = ({ badge, scale = 'scale-[1.6]', className = '', dark = false }) => {
+// Giant outward-bursting frame container: defaults to 195% size centered on the avatar
+// so wings, crowns, halos, and particles spread proudly outside the circle!
+export const Frame = memo(function Frame({
+  badge,
+  sizeClass = 'h-[195%] w-[195%]',
+  className = '',
+  dark = false,
+}) {
   const src = badge ? url(`frame_${badge}`) : ''
   if (!src) return null
   return (
     <ChromaVideo
       src={src}
-      maxSize={220}
-      threshold={20}
-      softness={76}
+      maxSize={256}
+      threshold={14}
+      softness={64}
+      autoCrop
       radialHole
       darkBackdrop={dark}
-      className={`pointer-events-none absolute inset-0 z-10 h-full w-full ${scale} object-contain ${className}`}
+      className={`pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 ${sizeClass} object-contain ${className}`}
     />
   )
-}
+})
 
 export function Overlay({ src, muted, done }) {
   const v = useRef(null)

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react'
 import {
   Ban,
   Check,
@@ -35,7 +35,244 @@ import Games from './Games'
 import { RoomChat } from './social'
 import { GAME_ASSETS } from './gameAssets'
 import { LevelBadge, RoomGift3D } from './GameIcons'
-import { GIFTS, GIFT_META, clip, Overlay, Frame, url } from './media'
+import { ChromaVideo, GIFTS, GIFT_META, clip, Overlay, Frame, url } from './media'
+
+const ROCKET_REWARDS = ['100K', '200K', '300K', '500K', '5M']
+const ROCKET_GOALS = [1, 3, 4, 5, 6]
+
+const useRocketClock = rocketEnds => {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!rocketEnds) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [rocketEnds])
+  return Math.max(0, Math.floor((new Date(rocketEnds || 0).getTime() - now) / 1000))
+}
+
+const fmtClock = secs =>
+  `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`
+
+// Stable memoized top-level seat component so timers/chat never unmount & glitch Frame animations!
+const SeatAvatar = memo(function SeatAvatar({ m, speaking, size = 'md', label, onPick }) {
+  const dim = size === 'lg' ? 'h-20 w-20' : 'h-[60px] w-[60px]'
+  const hasFrame = !!m.p?.equipped_frame
+  return (
+    <button
+      onClick={() => onPick(m)}
+      className="flex cursor-pointer flex-col items-center gap-1.5 overflow-visible text-center transition-transform active:scale-95"
+    >
+      <span className={`relative flex ${dim} items-center justify-center overflow-visible`}>
+        <img
+          src={m.p?.avatar_url || '/logo.png'}
+          alt={m.p?.name || 'Member'}
+          className={`relative z-0 ${dim} rounded-full object-cover transition-all ${
+            speaking
+              ? 'ring-[3px] ring-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.75)]'
+              : hasFrame
+                ? 'ring-1 ring-white/25'
+                : size === 'lg'
+                  ? 'ring-2 ring-[#facc15] shadow-[0_0_18px_rgba(250,204,21,0.45)]'
+                  : 'ring-[1.5px] ring-amber-300/70'
+          }`}
+        />
+        <Frame
+          dark
+          badge={m.p?.equipped_frame}
+          sizeClass={size === 'lg' ? 'h-[210%] w-[210%]' : 'h-[198%] w-[198%]'}
+        />
+        {size === 'lg' && (
+          <span className="absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-[#fde047] to-[#d97706] text-[#2c1200] shadow ring-2 ring-[#06040b]">
+            <Crown className="h-3.5 w-3.5" />
+          </span>
+        )}
+        {m.muted && (
+          <span className="absolute -bottom-0.5 -right-0.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white shadow ring-2 ring-[#06040b]">
+            <MicOff className="h-3 w-3" />
+          </span>
+        )}
+      </span>
+      <span className="relative z-20 max-w-20 truncate text-xs font-bold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+        {label || m.p?.name || 'User'}
+      </span>
+      <span className="relative z-20 inline-flex items-center gap-0.5 rounded-full bg-pink-500/25 px-1.5 py-[1px] font-mono text-[10px] font-bold text-pink-100 tabular-nums backdrop-blur-sm">
+        Lv.{m.p?.level ?? 1}
+      </span>
+    </button>
+  )
+})
+
+// Isolated 1-second timer header row so the voice room & animations never re-render every second
+const RocketStatsRow = memo(function RocketStatsRow({ rocketEnds, rocketLevel, rocketSpend, onOpen }) {
+  const left = useRocketClock(rocketEnds)
+  const level = left ? rocketLevel || 1 : 1
+  const goal = (ROCKET_GOALS[level - 1] || 1) * 1e6
+  return (
+    <div className="mx-auto mt-2 flex max-w-2xl items-center justify-between gap-2">
+      <button
+        onClick={onOpen}
+        className="flex cursor-pointer items-center gap-2 rounded-full border border-amber-300/30 bg-black/45 px-2.5 py-1 backdrop-blur-md active:scale-95"
+      >
+        <Trophy className="h-3.5 w-3.5 text-pink-300" />
+        <span className="font-mono text-[11px] font-bold text-white tabular-nums">
+          {((left ? rocketSpend : 0) / 1e6).toFixed(2)}M / {goal / 1e6}M
+        </span>
+      </button>
+      <button
+        onClick={onOpen}
+        className="flex cursor-pointer items-center gap-1.5 rounded-full border border-emerald-400/30 bg-black/45 px-2.5 py-1 text-[11px] font-bold text-emerald-300 backdrop-blur-md active:scale-95"
+      >
+        <Rocket className="h-3.5 w-3.5 text-amber-300" />
+        <span className="font-mono tabular-nums">
+          Lv.{level} · {left ? fmtClock(left) : 'Ready'}
+        </span>
+      </button>
+    </div>
+  )
+})
+
+const RocketProgressBar = memo(function RocketProgressBar({ rocketEnds, rocketLevel, rocketSpend }) {
+  const left = useRocketClock(rocketEnds)
+  const level = left ? rocketLevel || 1 : 1
+  const goal = (ROCKET_GOALS[level - 1] || 1) * 1e6
+  return <progress className="ms-progress block" value={left ? rocketSpend || 0 : 0} max={goal} />
+})
+
+// Floating live Rocket video hovering in the bottom-right corner above the dock (matching screenshot!)
+const FloatingRocket = memo(function FloatingRocket({ rocketEnds, rocketLevel, rocketSpend, onOpen }) {
+  const left = useRocketClock(rocketEnds)
+  const level = left ? rocketLevel || 1 : 1
+  const goal = (ROCKET_GOALS[level - 1] || 1) * 1e6
+  const spend = left ? rocketSpend || 0 : 0
+  const src = url(`rocket_${level}`)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
+
+  return (
+    <button
+      aria-label={`Open Level ${level} Rocket`}
+      onClick={onOpen}
+      className="fixed bottom-[82px] right-2.5 z-30 flex cursor-pointer flex-col items-center gap-0.5 transition-transform hover:scale-105 active:scale-95 anim-float"
+    >
+      <div className="relative flex h-24 w-24 items-center justify-center">
+        <div className="pointer-events-none absolute inset-2 rounded-full bg-amber-500/25 blur-xl" />
+        {src && !failed ? (
+          <ChromaVideo
+            src={src}
+            maxSize={220}
+            threshold={14}
+            softness={64}
+            darkBackdrop
+            onError={() => setFailed(true)}
+            className="relative z-10 h-full w-full object-contain drop-shadow-[0_6px_14px_rgba(251,191,36,0.55)]"
+          />
+        ) : (
+          <div className="relative z-10 flex h-14 w-14 items-center justify-center rounded-full border-2 border-amber-300/80 bg-gradient-to-br from-rose-600 via-orange-500 to-amber-400 text-white shadow-[0_0_24px_rgba(251,146,60,0.65)]">
+            <Rocket className="h-7 w-7 -rotate-45" />
+          </div>
+        )}
+      </div>
+      <span className="-mt-1 rounded-full border border-amber-300/60 bg-[#1a0d2e]/90 px-2 py-0.5 font-mono text-[10px] font-bold text-[#fde047] shadow backdrop-blur-md tabular-nums">
+        {left ? `Lv.${level} · ${fmtClock(left)}` : `${(spend / 1e6).toFixed(1)}/${goal / 1e6}M`}
+      </span>
+    </button>
+  )
+})
+
+function RocketSheet({ room, onClose, onSendGift }) {
+  const left = useRocketClock(room.rocket_ends)
+  const activeLevel = left ? room.rocket_level || 1 : 1
+  const [previewLevel, setPreviewLevel] = useState(activeLevel)
+  const goal = (ROCKET_GOALS[activeLevel - 1] || 1) * 1e6
+  const spend = left ? room.rocket_spend || 0 : 0
+  const previewSrc = url(`rocket_${previewLevel}`)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setFailed(false)
+  }, [previewSrc])
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-[3px] sm:items-center anim-fade-in">
+      <div className="ms-dark-sheet w-full max-w-md space-y-4 p-5 pb-7 sm:rounded-[30px] sm:pb-5 anim-sheet-up">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Rocket className="h-5 w-5 text-[#fde047]" />
+            <h3 className="font-display text-lg font-bold text-white">
+              Room Rocket · Lv.{activeLevel}
+            </h3>
+          </div>
+          <button
+            aria-label="Close rocket panel"
+            onClick={onClose}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="relative mx-auto flex h-44 w-full items-center justify-center overflow-hidden rounded-3xl border border-amber-300/35 bg-gradient-to-b from-[#1a0b2e] via-[#090412] to-[#12061c]">
+          <div className="pointer-events-none absolute h-32 w-32 rounded-full bg-amber-400/20 blur-3xl" />
+          {previewSrc && !failed ? (
+            <ChromaVideo
+              src={previewSrc}
+              maxSize={320}
+              threshold={14}
+              softness={64}
+              darkBackdrop
+              onError={() => setFailed(true)}
+              className="relative z-10 h-40 w-40 object-contain"
+            />
+          ) : (
+            <Rocket className="relative z-10 h-16 w-16 -rotate-45 text-amber-300" />
+          )}
+          <span className="absolute right-3 top-3 rounded-full bg-amber-400/20 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#fde047]">
+            Reward: {ROCKET_REWARDS[previewLevel - 1]} coins
+          </span>
+        </div>
+
+        <div className="grid grid-cols-5 gap-1.5">
+          {[1, 2, 3, 4, 5].map(lv => (
+            <button
+              key={lv}
+              onClick={() => setPreviewLevel(lv)}
+              className={`cursor-pointer rounded-full py-1.5 font-mono text-xs font-bold transition-all ${
+                previewLevel === lv
+                  ? 'bg-gradient-to-r from-amber-300 to-amber-500 text-[#2c1200] shadow'
+                  : 'border border-white/15 bg-white/5 text-white/75'
+              }`}
+            >
+              Lv.{lv}
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-semibold text-white/80">
+            <span className="font-mono tabular-nums">
+              {(spend / 1e6).toFixed(2)}M / {goal / 1e6}M coins
+            </span>
+            <span className="font-mono text-emerald-300 tabular-nums">
+              {left ? `Ends in ${fmtClock(left)}` : 'Ready to launch'}
+            </span>
+          </div>
+          <progress className="ms-progress block" value={spend} max={goal} />
+          <p className="text-[11px] text-white/60">
+            Seated members earn <strong className="text-[#fde047]">{ROCKET_REWARDS[activeLevel - 1]}</strong> coins when Level {activeLevel} rocket launches!
+          </p>
+        </div>
+
+        <button className="btn" onClick={onSendGift}>
+          <Gift className="h-4 w-4" />
+          Send Gift to Boost Rocket
+        </button>
+      </div>
+    </div>
+  )
+}
 
 function GiftThumb({ amount }) {
   const [ok, setOk] = useState(true)
@@ -72,13 +309,13 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
   const [micMuted, setMicMuted] = useState(false)
   const [msg, setMsg] = useState('')
   const [status, setStatus] = useState('')
-  const [now, setNow] = useState(Date.now())
   const [giftOpen, setGiftOpen] = useState(false)
   const [giftTo, setGiftTo] = useState()
   const [giftAmount, setGiftAmount] = useState('5000')
   const [sendingGift, setSendingGift] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [gamesOpen, setGamesOpen] = useState(false)
+  const [rocketOpen, setRocketOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatText, setChatText] = useState('')
   const [confirmDeleteRoom, setConfirmDeleteRoom] = useState(false)
@@ -187,10 +424,8 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
     })().catch(e => setMsg(e.message))
 
     const beat = setInterval(() => act('beat'), 30000)
-    const tick = setInterval(() => setNow(Date.now()), 1000)
     return () => {
       clearInterval(beat)
-      clearInterval(tick)
       db.removeChannel(ch)
       lk.disconnect()
     }
@@ -210,9 +445,6 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
   }
 
   const seats = room.level >= 5 ? 15 : room.level >= 4 ? 13 : 10
-  const left = Math.max(0, Math.floor((new Date(room.rocket_ends || 0).getTime() - now) / 1000))
-  const level = left ? room.rocket_level : 1
-  const goal = [1, 3, 4, 5, 6][level - 1] * 1e6
   const owner = room.owner === me.id
   const mine = list.find(m => m.user_id === me.id)
   const hostMember = list.find(m => m.user_id === room.owner)
@@ -304,47 +536,8 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
     }
   }
 
-  const SeatAvatar = ({ m, size = 'md', label }) => {
-    const speaking = talk.includes(m.user_id)
-    const dim = size === 'lg' ? 'h-20 w-20' : 'h-[60px] w-[60px]'
-    return (
-      <button
-        onClick={() => setPick(m)}
-        className="flex cursor-pointer flex-col items-center gap-1 overflow-visible text-center transition-transform active:scale-95"
-      >
-        <span className={`relative flex ${dim} items-center justify-center overflow-visible`}>
-          <img
-            src={m.p?.avatar_url || '/logo.png'}
-            alt={m.p?.name || 'Member'}
-            className={`relative z-0 ${dim} rounded-full object-cover transition-all ${
-              speaking
-                ? 'ring-[3px] ring-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.75)]'
-                : size === 'lg'
-                  ? 'ring-2 ring-[#facc15] shadow-[0_0_18px_rgba(250,204,21,0.45)]'
-                  : 'ring-[1.5px] ring-amber-300/70'
-            }`}
-          />
-          <Frame dark badge={m.p?.equipped_frame} scale={size === 'lg' ? 'scale-[1.85]' : 'scale-[1.75]'} />
-          {size === 'lg' && (
-            <span className="absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-[#fde047] to-[#d97706] text-[#2c1200] shadow ring-2 ring-[#06040b]">
-              <Crown className="h-3.5 w-3.5" />
-            </span>
-          )}
-          {m.muted && (
-            <span className="absolute -bottom-0.5 -right-0.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white shadow ring-2 ring-[#06040b]">
-              <MicOff className="h-3 w-3" />
-            </span>
-          )}
-        </span>
-        <span className="max-w-20 truncate text-xs font-bold text-white drop-shadow">
-          {label || m.p?.name || 'User'}
-        </span>
-        <span className="inline-flex items-center gap-0.5 rounded-full bg-pink-500/20 px-1.5 py-[1px] font-mono text-[10px] font-bold text-pink-200 tabular-nums">
-          Lv.{m.p?.level ?? 1}
-        </span>
-      </button>
-    )
-  }
+  const handlePickMember = useCallback(m => setPick(m), [])
+  const openRocketSheet = useCallback(() => setRocketOpen(true), [])
 
   const seatOne = list.find(x => x.seat === 1)
   const heroMember = seatOne || hostMember
@@ -416,32 +609,27 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
           </div>
         </div>
 
-        {/* Second Row: Trophy Score + Rocket Progress Badge */}
-        <div className="mx-auto mt-2 flex max-w-2xl items-center justify-between gap-2">
-          <div className="flex items-center gap-2 rounded-full border border-amber-300/30 bg-black/45 px-2.5 py-1 backdrop-blur-md">
-            <Trophy className="h-3.5 w-3.5 text-pink-300" />
-            <span className="font-mono text-[11px] font-bold text-white tabular-nums">
-              {((left ? room.rocket_spend : 0) / 1e6).toFixed(2)}M / {goal / 1e6}M
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-black/45 px-2.5 py-1 text-[11px] font-bold text-emerald-300 backdrop-blur-md">
-            <Rocket className="h-3.5 w-3.5 text-amber-300" />
-            <span>
-              Lv.{level} ·{' '}
-              {left
-                ? `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`
-                : 'Ready'}
-            </span>
-          </div>
-        </div>
+        {/* Second Row: Trophy Score + Rocket Progress Badge (self-ticking!) */}
+        <RocketStatsRow
+          rocketEnds={room.rocket_ends}
+          rocketLevel={room.rocket_level}
+          rocketSpend={room.rocket_spend}
+          onOpen={openRocketSheet}
+        />
       </header>
 
       {/* Scrollable Dark Cosmic Stage Body */}
-      <div className="relative z-20 mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-3 pt-2 pb-28 no-scrollbar">
-        {/* Centered Hero Host Seat */}
-        <div className="flex flex-col items-center justify-center py-2 overflow-visible">
+      <div className="relative z-20 mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-3 pt-4 pb-32 no-scrollbar">
+        {/* Centered Hero Host Seat (generous space so outward frames shine!) */}
+        <div className="flex flex-col items-center justify-center py-4 overflow-visible">
           {heroMember ? (
-            <SeatAvatar m={heroMember} size="lg" label={heroMember.p?.name || 'Host'} />
+            <SeatAvatar
+              m={heroMember}
+              speaking={talk.includes(heroMember.user_id)}
+              size="lg"
+              label={heroMember.p?.name || 'Host'}
+              onPick={handlePickMember}
+            />
           ) : (
             <button
               onClick={() => act('seat', 1)}
@@ -460,14 +648,20 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
         </div>
 
         {/* 4-Column Royal Velvet Throne Seats (Click any seat to switch/sit!) */}
-        <div className="grid grid-cols-4 gap-x-2 gap-y-4 py-2 overflow-visible">
+        <div className="grid grid-cols-4 gap-x-2 gap-y-6 pt-3 pb-2 overflow-visible">
           {gridSeatNumbers.map(seatNo => {
             const m = list.find(x => x.seat === seatNo)
             return m ? (
-              <SeatAvatar key={seatNo} m={m} label={m.p?.name || `No. ${seatNo}`} />
+              <SeatAvatar
+                key={`seat-${seatNo}`}
+                m={m}
+                speaking={talk.includes(m.user_id)}
+                label={m.p?.name || `No. ${seatNo}`}
+                onPick={handlePickMember}
+              />
             ) : (
               <button
-                key={seatNo}
+                key={`seat-${seatNo}`}
                 onClick={() => act('seat', seatNo)}
                 className="mx-auto flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-95"
               >
@@ -487,8 +681,12 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
         </div>
 
         {/* Rocket Progress Micro Bar */}
-        <div className="mt-1 px-2">
-          <progress className="ms-progress block" value={left ? room.rocket_spend : 0} max={goal} />
+        <div className="mt-2 px-2">
+          <RocketProgressBar
+            rocketEnds={room.rocket_ends}
+            rocketLevel={room.rocket_level}
+            rocketSpend={room.rocket_spend}
+          />
         </div>
 
         {/* Listening Row */}
@@ -510,7 +708,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
                     alt={m.p?.name || ''}
                     className="h-8 w-8 rounded-full border border-white/25 object-cover"
                   />
-                  <Frame dark badge={m.p?.equipped_frame} scale="scale-[1.6]" />
+                  <Frame dark badge={m.p?.equipped_frame} sizeClass="h-[190%] w-[190%]" />
                 </button>
               ))}
           </div>
@@ -644,7 +842,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
                   alt=""
                   className="h-14 w-14 rounded-full border-2 border-amber-300 object-cover"
                 />
-                <Frame dark badge={pick.p?.equipped_frame} scale="scale-[1.75]" />
+                <Frame dark badge={pick.p?.equipped_frame} sizeClass="h-[205%] w-[205%]" />
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-display text-lg font-bold text-white">
@@ -950,6 +1148,26 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
             <Profile me={me} id={view} close={() => setView(undefined)} />
           </div>
         </div>
+      )}
+
+      {/* Floating Uploaded Rocket Video (bottom-right above dock, matching Party BD screenshot!) */}
+      <FloatingRocket
+        rocketEnds={room.rocket_ends}
+        rocketLevel={room.rocket_level}
+        rocketSpend={room.rocket_spend}
+        onOpen={openRocketSheet}
+      />
+
+      {/* Interactive Rocket Launch & Preview Sheet */}
+      {rocketOpen && (
+        <RocketSheet
+          room={room}
+          onClose={() => setRocketOpen(false)}
+          onSendGift={() => {
+            setRocketOpen(false)
+            openGiftFor()
+          }}
+        />
       )}
 
       <div ref={audio} />
