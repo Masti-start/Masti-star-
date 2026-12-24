@@ -1,20 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
-  ArrowLeft,
   Ban,
   Check,
   Coins,
   Crown,
+  Gamepad2,
   Gift,
+  LayoutGrid,
   LogOut,
+  MessageCircle,
   Mic,
   MicOff,
-  MoreVertical,
   Play,
+  Plus,
   Rocket,
   Send,
+  Settings,
   Share2,
+  Smile,
   Sparkles,
+  Trophy,
   UserPlus,
   UserX,
   Volume2,
@@ -22,9 +27,13 @@ import {
   X,
 } from 'lucide-react'
 import { Room as LiveRoom, RoomEvent } from 'livekit-client'
+import { Country } from 'country-state-city'
 import { db } from './supabase'
 import Profile from './Profile'
+import Games from './Games'
 import { RoomChat } from './social'
+import { GAME_ASSETS } from './gameAssets'
+import { LevelBadge, RoomGift3D } from './GameIcons'
 import { GIFTS, GIFT_META, clip, Overlay, Frame, url } from './media'
 
 function GiftThumb({ amount }) {
@@ -32,7 +41,7 @@ function GiftThumb({ amount }) {
   const src = url(`gift_${amount}`)
   if (!src || !ok) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-xl bg-[#efefef] text-pink-500 dark:bg-[#1e1e1e]">
+      <div className="flex h-full w-full items-center justify-center rounded-xl bg-white/10 text-pink-300">
         <Gift className="h-6 w-6" />
       </div>
     )
@@ -51,7 +60,7 @@ function GiftThumb({ amount }) {
   )
 }
 
-export default function Room({ me, id, seat: autoSeat, exit }) {
+export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
   const [room, setRoom] = useState()
   const [list, setList] = useState([])
   const [talk, setTalk] = useState([])
@@ -59,6 +68,7 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
   const [view, setView] = useState()
   const [queue, setQueue] = useState([])
   const [off, setOff] = useState(false)
+  const [micMuted, setMicMuted] = useState(false)
   const [msg, setMsg] = useState('')
   const [status, setStatus] = useState('')
   const [now, setNow] = useState(Date.now())
@@ -67,6 +77,8 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
   const [giftAmount, setGiftAmount] = useState('5000')
   const [sendingGift, setSendingGift] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [gamesOpen, setGamesOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
   const [chatText, setChatText] = useState('')
 
   const live = useRef(null)
@@ -76,13 +88,16 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
   const sync = target => db.functions.invoke('livekit-token', { body: { room: id, target } })
 
   const load = async () => {
-    const [r, m] = await Promise.all([
-      db.from('rooms').select('*').eq('id', id).single(),
+    let [r, m] = await Promise.all([
+      db.from('rooms').select('*, host:profiles!rooms_owner_fkey(country)').eq('id', id).single(),
       db
         .from('room_members')
         .select('*, p:profiles(name,avatar_url,level,equipped_frame)')
         .eq('room_id', id),
     ])
+    if (!r.data) {
+      r = await db.from('rooms').select('*').eq('id', id).single()
+    }
     if (r.data) setRoom(r.data)
     if (m.data) {
       setList(m.data)
@@ -108,9 +123,21 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
 
   const mic = () => {
     const p = live.current?.localParticipant
-    p?.setMicrophoneEnabled(!!p.permissions?.canPublish).catch(() =>
+    const allowed = !!p?.permissions?.canPublish
+    p?.setMicrophoneEnabled(allowed && !micMuted).catch(() =>
       setMsg('Allow microphone access to speak')
     )
+  }
+
+  const toggleMyMic = async () => {
+    const p = live.current?.localParticipant
+    if (!p?.permissions?.canPublish) {
+      setMsg('Take a mic seat first to speak')
+      return
+    }
+    const next = !micMuted
+    setMicMuted(next)
+    await p.setMicrophoneEnabled(!next).catch(() => {})
   }
 
   useEffect(() => {
@@ -168,10 +195,10 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
   if (!room) {
     return (
       <div className="ms-room-stage fixed inset-0 z-30 flex flex-col items-center justify-center gap-5 p-6">
-        <div className="ms-skeleton h-20 w-20 rounded-full" />
+        <div className="h-20 w-20 animate-pulse rounded-full bg-white/10" />
         <div className="grid w-full max-w-sm grid-cols-4 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="ms-skeleton mx-auto h-14 w-14 rounded-full" />
+            <div key={i} className="mx-auto h-14 w-14 animate-pulse rounded-full bg-white/10" />
           ))}
         </div>
       </div>
@@ -185,6 +212,8 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
   const owner = room.owner === me.id
   const mine = list.find(m => m.user_id === me.id)
   const hostMember = list.find(m => m.user_id === room.owner)
+  const hostFlag = Country.getCountryByCode(room.host?.country || '')?.flag
+  const themeSrc = url('theme')
 
   const recipients = list.filter(m => m.user_id !== me.id)
   const selectedRecipient =
@@ -224,7 +253,10 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
       .from('room_messages')
       .insert({ room_id: id, name: me.name, text: chatText.trim() })
     if (error) setMsg(error.message)
-    else setChatText('')
+    else {
+      setChatText('')
+      setChatOpen(false)
+    }
   }
 
   const inviteFriends = async () => {
@@ -248,7 +280,7 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
 
   const SeatAvatar = ({ m, size = 'md', label }) => {
     const speaking = talk.includes(m.user_id)
-    const dim = size === 'lg' ? 'h-20 w-20' : 'h-14 w-14'
+    const dim = size === 'lg' ? 'h-20 w-20' : 'h-[60px] w-[60px]'
     return (
       <button
         onClick={() => setPick(m)}
@@ -260,32 +292,30 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
             alt={m.p?.name || 'Member'}
             className={`relative z-0 ${dim} rounded-full object-cover transition-all ${
               speaking
-                ? 'ring-[3px] ring-emerald-500 shadow-[0_0_16px_rgba(16,185,129,0.55)]'
+                ? 'ring-[3px] ring-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.75)]'
                 : size === 'lg'
-                  ? 'ring-2 ring-amber-400'
-                  : 'ring-1 ring-[#dbdbdb] dark:ring-[#363636]'
+                  ? 'ring-2 ring-[#facc15] shadow-[0_0_18px_rgba(250,204,21,0.45)]'
+                  : 'ring-[1.5px] ring-amber-300/70'
             }`}
           />
-          <Frame badge={m.p?.equipped_frame} scale={size === 'lg' ? 'scale-[1.65]' : 'scale-[1.6]'} />
+          <Frame badge={m.p?.equipped_frame} scale={size === 'lg' ? 'scale-[1.85]' : 'scale-[1.75]'} />
           {size === 'lg' && (
-            <span className="absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-black shadow ring-2 ring-white dark:ring-black">
+            <span className="absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-[#fde047] to-[#d97706] text-[#2c1200] shadow ring-2 ring-[#06040b]">
               <Crown className="h-3.5 w-3.5" />
             </span>
           )}
           {m.muted && (
-            <span className="absolute -bottom-0.5 -left-0.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white shadow ring-2 ring-white dark:ring-black">
+            <span className="absolute -bottom-0.5 -right-0.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white shadow ring-2 ring-[#06040b]">
               <MicOff className="h-3 w-3" />
             </span>
           )}
         </span>
-        <span className="max-w-20 truncate text-xs font-semibold text-black dark:text-white">
+        <span className="max-w-20 truncate text-xs font-bold text-white drop-shadow">
           {label || m.p?.name || 'User'}
         </span>
-        {!label && (
-          <span className="font-mono text-[10px] text-[#737373] tabular-nums dark:text-[#a8a8a8]">
-            Lv.{m.p?.level ?? 1}
-          </span>
-        )}
+        <span className="inline-flex items-center gap-0.5 rounded-full bg-pink-500/20 px-1.5 py-[1px] font-mono text-[10px] font-bold text-pink-200 tabular-nums">
+          Lv.{m.p?.level ?? 1}
+        </span>
       </button>
     )
   }
@@ -296,110 +326,150 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
 
   return (
     <section className="ms-room-stage fixed inset-0 z-30 flex flex-col overflow-hidden anim-fade-in">
-      {/* Clean Instagram-style Room Header */}
-      <header className="relative z-20 border-b border-[#dbdbdb] bg-white dark:border-[#262626] dark:bg-black">
-        <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-2 px-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <button
-              aria-label="Leave room"
-              onClick={leaveRoom}
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-black transition-colors hover:bg-[#f5f5f5] active:scale-95 dark:text-white dark:hover:bg-[#1a1a1a]"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
+      {/* Live Theme Video FX layer (sits clearly visible over backdrop, never blocks taps!) */}
+      {themeFx && themeSrc && (
+        <video
+          src={themeSrc}
+          muted
+          loop
+          autoPlay
+          playsInline
+          aria-hidden="true"
+          className="ms-theme-over opacity-55"
+        />
+      )}
+
+      {/* Capsule Top Header matching Party BD Dark Room Screenshot */}
+      <header className="relative z-20 px-3 pt-3 pb-1.5">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 rounded-full border border-white/15 bg-white/10 p-1 pr-2.5 backdrop-blur-xl">
+            <img
+              src={heroMember?.p?.avatar_url || '/logo.png'}
+              alt={room.name}
+              className="h-10 w-10 shrink-0 rounded-full border border-amber-300/70 object-cover"
+            />
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-semibold text-black dark:text-white">
+              <h2 className="truncate font-display text-sm font-bold leading-tight text-white">
                 {room.name}
               </h2>
-              <p className="truncate font-mono text-[11px] text-[#737373] tabular-nums dark:text-[#a8a8a8]">
-                ID: {room.id} · {list.length} online
+              <p className="truncate font-mono text-[10px] text-white/80 tabular-nums">
+                ID: {room.id} {hostFlag || ''} · <span className="text-amber-300 font-bold">{list.length}</span>
               </p>
             </div>
+            <button
+              aria-label="Invite friends"
+              onClick={inviteFriends}
+              className="ml-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow active:scale-90"
+            >
+              <Plus className="h-4 w-4 stroke-[2.8]" />
+            </button>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              aria-label="Room settings"
+              onClick={() => setMoreOpen(true)}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-fuchsia-200 backdrop-blur-md active:scale-90"
+            >
+              <Settings className="h-4 w-4" />
+            </button>
             <button
               aria-label="Share room to World Chat"
               onClick={shareToWorld}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-black transition-colors hover:bg-[#f5f5f5] active:scale-95 dark:text-white dark:hover:bg-[#1a1a1a]"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-teal-300 backdrop-blur-md active:scale-90"
             >
-              <Share2 className="h-[18px] w-[18px]" />
+              <Share2 className="h-4 w-4" />
             </button>
             <button
-              aria-label="Room options"
-              onClick={() => setMoreOpen(true)}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-black transition-colors hover:bg-[#f5f5f5] active:scale-95 dark:text-white dark:hover:bg-[#1a1a1a]"
+              aria-label="Leave room"
+              onClick={leaveRoom}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-pink-400/35 bg-pink-500/20 text-pink-200 backdrop-blur-md active:scale-90"
             >
-              <MoreVertical className="h-[18px] w-[18px]" />
+              <LogOut className="h-4 w-4" />
             </button>
+          </div>
+        </div>
+
+        {/* Second Row: Trophy Score + Rocket Progress Badge */}
+        <div className="mx-auto mt-2 flex max-w-2xl items-center justify-between gap-2">
+          <div className="flex items-center gap-2 rounded-full border border-amber-300/30 bg-black/45 px-2.5 py-1 backdrop-blur-md">
+            <Trophy className="h-3.5 w-3.5 text-pink-300" />
+            <span className="font-mono text-[11px] font-bold text-white tabular-nums">
+              {((left ? room.rocket_spend : 0) / 1e6).toFixed(2)}M / {goal / 1e6}M
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-black/45 px-2.5 py-1 text-[11px] font-bold text-emerald-300 backdrop-blur-md">
+            <Rocket className="h-3.5 w-3.5 text-amber-300" />
+            <span>
+              Lv.{level} ·{' '}
+              {left
+                ? `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`
+                : 'Ready'}
+            </span>
           </div>
         </div>
       </header>
 
-      {/* Scrollable Stage Body */}
-      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-4 pt-3 pb-24 no-scrollbar">
-        {/* Compact Rocket Level Progress Bar */}
-        <div className="mb-3 flex items-center gap-3 rounded-xl border border-[#dbdbdb] bg-[#fafafa] px-3 py-2 dark:border-[#262626] dark:bg-[#121212]">
-          <Rocket className="h-4 w-4 shrink-0 text-amber-500" />
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex items-center justify-between gap-2 text-[11px] font-medium">
-              <span className="text-black dark:text-white">Rocket Lv.{level}</span>
-              <span className="font-mono text-[#737373] tabular-nums dark:text-[#a8a8a8]">
-                {left
-                  ? `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`
-                  : 'Starts on first gift'}{' '}
-                · {((left ? room.rocket_spend : 0) / 1e6).toFixed(2)}M / {goal / 1e6}M
-              </span>
-            </div>
-            <progress className="ms-progress block" value={left ? room.rocket_spend : 0} max={goal} />
-          </div>
-        </div>
-
-        {/* Hero Host Spotlight Seat */}
-        <div className="flex flex-col items-center justify-center py-3 overflow-visible">
+      {/* Scrollable Dark Cosmic Stage Body */}
+      <div className="relative z-20 mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-3 pt-2 pb-28 no-scrollbar">
+        {/* Centered Hero Host Seat */}
+        <div className="flex flex-col items-center justify-center py-2 overflow-visible">
           {heroMember ? (
-            <SeatAvatar m={heroMember} size="lg" label="Host" />
+            <SeatAvatar m={heroMember} size="lg" label={heroMember.p?.name || 'Host'} />
           ) : (
             <button
               onClick={() => act('seat', 1)}
               className="flex cursor-pointer flex-col items-center gap-1.5 transition-transform active:scale-95"
             >
-              <span className="flex h-20 w-20 items-center justify-center rounded-full border border-[#dbdbdb] bg-[#f5f5f5] text-[#737373] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-[#a8a8a8]">
-                <Mic className="h-7 w-7" />
+              <span className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-[#facc15]/80 bg-black shadow-[0_0_22px_rgba(250,204,21,0.3)]">
+                <img
+                  src={GAME_ASSETS.royalSeat}
+                  alt="Host seat"
+                  className="h-full w-full object-contain mix-blend-screen"
+                />
               </span>
-              <span className="text-xs font-semibold text-black dark:text-white">Host</span>
+              <span className="text-xs font-bold text-[#fde047]">Host</span>
             </button>
           )}
         </div>
 
-        {/* 4-Column Circular Mic Seats Grid (click any empty seat to switch/change seat!) */}
+        {/* 4-Column Royal Velvet Throne Seats (Click any seat to switch/sit!) */}
         <div className="grid grid-cols-4 gap-x-2 gap-y-4 py-2 overflow-visible">
           {gridSeatNumbers.map(seatNo => {
             const m = list.find(x => x.seat === seatNo)
             return m ? (
-              <SeatAvatar key={seatNo} m={m} label={m.p?.name || String(seatNo)} />
+              <SeatAvatar key={seatNo} m={m} label={m.p?.name || `No. ${seatNo}`} />
             ) : (
               <button
                 key={seatNo}
                 onClick={() => act('seat', seatNo)}
                 className="mx-auto flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-95"
               >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#dbdbdb] bg-[#f5f5f5] text-[#737373] transition-colors hover:border-[#0095f6] hover:text-[#0095f6] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-[#a8a8a8] dark:hover:border-[#0095f6] dark:hover:text-[#0095f6]">
-                  <Mic className="h-5 w-5" />
+                <span className="flex h-[60px] w-[60px] items-center justify-center overflow-hidden rounded-full border-[1.5px] border-amber-300/75 bg-black shadow-[0_0_14px_rgba(251,191,36,0.25)] transition-all hover:border-[#facc15] hover:shadow-[0_0_20px_rgba(250,204,21,0.55)]">
+                  <img
+                    src={GAME_ASSETS.royalSeat}
+                    alt={`Seat ${seatNo}`}
+                    className="h-[52px] w-[52px] object-contain mix-blend-screen"
+                  />
                 </span>
-                <span className="font-mono text-xs text-[#737373] tabular-nums dark:text-[#a8a8a8]">
-                  {seatNo}
+                <span className="font-mono text-[11px] font-semibold text-white/85 tabular-nums">
+                  No. {seatNo - 1}
                 </span>
               </button>
             )
           })}
         </div>
 
-        {/* Spectators Row */}
+        {/* Rocket Progress Micro Bar */}
+        <div className="mt-1 px-2">
+          <progress className="ms-progress block" value={left ? room.rocket_spend : 0} max={goal} />
+        </div>
+
+        {/* Listening Row */}
         {list.some(m => !m.seat) && (
-          <div className="mt-2 flex items-center gap-2 overflow-x-auto no-scrollbar border-t border-[#efefef] pt-3 dark:border-[#262626]">
-            <span className="shrink-0 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
-              Listening ({list.filter(m => !m.seat).length})
+          <div className="mt-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar border-t border-white/10 pt-2.5">
+            <span className="shrink-0 text-[11px] font-semibold text-white/65">
+              Audience ({list.filter(m => !m.seat).length})
             </span>
             {list
               .filter(m => !m.seat)
@@ -412,9 +482,9 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                   <img
                     src={m.p?.avatar_url || '/logo.png'}
                     alt={m.p?.name || ''}
-                    className="h-8 w-8 rounded-full border border-[#dbdbdb] object-cover dark:border-[#262626]"
+                    className="h-8 w-8 rounded-full border border-white/25 object-cover"
                   />
-                  <Frame badge={m.p?.equipped_frame} scale="scale-[1.55]" />
+                  <Frame badge={m.p?.equipped_frame} scale="scale-[1.6]" />
                 </button>
               ))}
           </div>
@@ -423,89 +493,152 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
         {/* Inline Status / Errors */}
         {(msg || status) && (
           <div className="mt-2 space-y-1">
-            {status && <p className="ms-status py-1.5 text-center text-xs">{status}</p>}
-            {msg && <p role="alert" className="ms-alert py-1.5 text-center text-xs">{msg}</p>}
+            {status && (
+              <p className="rounded-xl bg-emerald-500/20 px-3 py-1.5 text-center text-xs font-semibold text-emerald-200">
+                {status}
+              </p>
+            )}
+            {msg && (
+              <p role="alert" className="rounded-xl bg-rose-500/20 px-3 py-1.5 text-center text-xs font-semibold text-rose-200">
+                {msg}
+              </p>
+            )}
           </div>
         )}
 
         {/* Live Room Chat Stream */}
-        <div className="mt-3 flex min-h-[150px] flex-1 flex-col border-t border-[#efefef] pt-3 dark:border-[#262626]">
-          <RoomChat me={me} id={id} compact showInput={false} />
+        <div className="mt-3 flex min-h-[140px] flex-1 flex-col pt-2">
+          <RoomChat me={me} id={id} compact showInput={false} dark />
         </div>
       </div>
 
-      {/* Exact Bottom Chat + Gift + Exit Bar matching design spec */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#dbdbdb] bg-white px-3 py-2.5 pb-safe dark:border-[#262626] dark:bg-black">
-        <form onSubmit={sendChat} className="mx-auto flex max-w-2xl items-center gap-2">
-          <div className="relative flex-1">
+      {/* Inline Chat Composer Popup when Chat bubble is tapped */}
+      {chatOpen && (
+        <div className="fixed inset-x-3 bottom-24 z-40 mx-auto max-w-2xl anim-sheet-up">
+          <form
+            onSubmit={sendChat}
+            className="flex items-center gap-2 rounded-full border border-white/20 bg-[#140c24]/95 p-1.5 pl-4 shadow-2xl backdrop-blur-xl"
+          >
             <input
-              className="field min-h-[42px] rounded-full pr-10"
+              autoFocus
+              className="flex-1 bg-transparent text-sm text-white placeholder:text-white/50 focus:outline-none"
               maxLength={300}
-              placeholder="Type a message..."
+              placeholder="Say something to the room..."
               value={chatText}
               onChange={e => setChatText(e.target.value)}
             />
-            {chatText.trim() && (
-              <button
-                type="submit"
-                aria-label="Send message"
-                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[#0095f6] text-white"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+            <button
+              type="submit"
+              disabled={!chatText.trim()}
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#f472b6] to-[#ec4899] text-white disabled:opacity-45"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Close chat box"
+              onClick={() => setChatOpen(false)}
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/75"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Floating Rounded Dark Pill Bottom Dock (exact Party BD Screenshot!) */}
+      <div className="fixed inset-x-3 bottom-3 z-40 pb-safe">
+        <div className="mx-auto flex h-[60px] max-w-md items-center justify-around rounded-full border border-white/20 bg-[#120d1d]/88 px-2 shadow-[0_14px_38px_rgba(0,0,0,0.65)] backdrop-blur-2xl">
           <button
-            type="button"
-            aria-label="Open gifts"
+            aria-label="Open chat"
+            onClick={() => setChatOpen(v => !v)}
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#99f6e4]/20 text-[#5eead4] transition-transform active:scale-90"
+          >
+            <MessageCircle className="h-5 w-5" />
+          </button>
+
+          <button
+            aria-label={off ? 'Turn sound on' : 'Mute speaker'}
+            onClick={() => {
+              offRef.current = !off
+              audio.current?.querySelectorAll('audio').forEach(a => (a.muted = !off))
+              setOff(!off)
+            }}
+            className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90 ${
+              off ? 'bg-rose-500/25 text-rose-300' : 'bg-pink-400/20 text-pink-300'
+            }`}
+          >
+            {off ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
+          </button>
+
+          <button
+            aria-label={micMuted ? 'Unmute mic' : 'Mute mic'}
+            onClick={toggleMyMic}
+            className={`flex h-11 w-11 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90 ${
+              micMuted ? 'bg-rose-500/25 text-rose-300' : 'bg-fuchsia-400/20 text-fuchsia-200'
+            }`}
+          >
+            {micMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
+          </button>
+
+          <button
+            aria-label="Send gift"
             onClick={() => openGiftFor()}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-pink-500 text-white shadow-sm transition-transform hover:bg-pink-600 active:scale-90"
+            className="flex h-12 w-12 -translate-y-1 cursor-pointer items-center justify-center rounded-full bg-gradient-to-b from-[#fbcfe8]/30 to-[#ec4899]/35 shadow-[0_0_20px_rgba(244,114,182,0.55)] ring-1 ring-pink-300/60 transition-transform active:scale-90"
           >
-            <Gift className="h-5 w-5" />
+            <RoomGift3D className="h-8 w-8" />
           </button>
+
           <button
-            type="button"
-            aria-label="Exit room"
-            onClick={leaveRoom}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#dbdbdb] text-rose-500 transition-colors hover:bg-rose-500/10 active:scale-90 dark:border-[#262626]"
+            aria-label="Share to World Chat"
+            onClick={shareToWorld}
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-amber-300/15 text-amber-200 transition-transform active:scale-90"
           >
-            <LogOut className="h-5 w-5" />
+            <Smile className="h-5 w-5" />
           </button>
-        </form>
+
+          <button
+            aria-label="Room tools & games"
+            onClick={() => setMoreOpen(true)}
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-teal-300/20 text-teal-200 transition-transform active:scale-90"
+          >
+            <LayoutGrid className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       {/* Tap-User Action Sheet (Gift / Profile / Follow / Host Mute-Kick-Ban) */}
       {pick && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 backdrop-blur-[2px] anim-fade-in">
-          <div className="ms-glass-strong w-full max-w-md space-y-4 p-5 anim-sheet-up">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] anim-fade-in">
+          <div className="ms-dark-sheet w-full max-w-md space-y-4 p-5 pb-7 anim-sheet-up">
             <div className="flex items-center gap-3">
               <div className="relative h-14 w-14 shrink-0 overflow-visible">
                 <img
                   src={pick.p?.avatar_url || '/logo.png'}
                   alt=""
-                  className="h-14 w-14 rounded-full border border-[#dbdbdb] object-cover dark:border-[#262626]"
+                  className="h-14 w-14 rounded-full border-2 border-amber-300 object-cover"
                 />
-                <Frame badge={pick.p?.equipped_frame} scale="scale-[1.6]" />
+                <Frame badge={pick.p?.equipped_frame} scale="scale-[1.75]" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="truncate text-base font-semibold text-black dark:text-white">
+                <h3 className="truncate font-display text-lg font-bold text-white">
                   {pick.p?.name || 'User'}
                 </h3>
-                <p className="font-mono text-xs text-[#737373] dark:text-[#a8a8a8]">
-                  Lv.{pick.p?.level ?? 1}
-                  {pick.seat ? ` · Seat ${pick.seat}` : ' · Listening'}
-                </p>
+                <div className="mt-0.5 flex items-center gap-2 text-xs text-white/75">
+                  <LevelBadge level={pick.p?.level ?? 1} size="xs" />
+                  <span>{pick.seat ? `Seat ${pick.seat}` : 'Listening'}</span>
+                </div>
               </div>
               <button
                 aria-label="Close"
                 onClick={() => setPick(undefined)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#737373] hover:bg-[#f5f5f5] dark:text-[#a8a8a8] dark:hover:bg-[#262626]"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {pick.user_id !== me.id && (
                 <button className="btn" onClick={() => openGiftFor(pick.user_id)}>
                   <Gift className="h-4 w-4" />
@@ -513,7 +646,7 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                 </button>
               )}
               <button
-                className="btn-ghost"
+                className="btn-ghost bg-white/10 border-white/20 text-white hover:bg-white/20"
                 onClick={() => {
                   setView(pick.user_id)
                   setPick(undefined)
@@ -526,14 +659,14 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
             {pick.user_id !== me.id && (
               <div className="flex flex-wrap gap-2">
                 <button
-                  className="btn-sm"
+                  className="btn-mint-sm"
                   onClick={async () => {
                     const { error } = await db.from('follows').insert({ followee: pick.user_id })
                     setStatus(error ? 'Already following' : 'Followed')
                     setPick(undefined)
                   }}
                 >
-                  <UserPlus className="h-3.5 w-3.5 text-[#0095f6]" />
+                  <UserPlus className="h-3.5 w-3.5" />
                   Follow
                 </button>
                 {owner &&
@@ -542,11 +675,7 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                     return (
                       <button
                         key={a}
-                        className={
-                          a === 'ban'
-                            ? 'btn-danger min-h-[36px] rounded-lg px-3 py-1.5 text-xs capitalize'
-                            : 'btn-sm capitalize'
-                        }
+                        className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/20 px-3.5 py-1.5 text-xs font-bold capitalize text-rose-100 active:scale-95"
                         onClick={() => {
                           act(a, null, pick.user_id)
                           setPick(undefined)
@@ -569,16 +698,14 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
           <button
             aria-label="Close gift sheet"
             onClick={() => setGiftOpen(false)}
-            className="fixed inset-0 z-50 cursor-pointer bg-black/50 backdrop-blur-[2px] anim-fade-in"
+            className="fixed inset-0 z-50 cursor-pointer bg-black/55 backdrop-blur-[2px] anim-fade-in"
           />
-          <div className="fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-lg rounded-t-3xl border-t border-[#dbdbdb] bg-white px-4 pt-2.5 pb-6 shadow-2xl dark:border-[#262626] dark:bg-[#121212] anim-sheet-up">
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#dbdbdb] dark:bg-[#363636]" />
+          <div className="ms-dark-sheet fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-lg px-4 pt-2.5 pb-6 anim-sheet-up">
+            <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-white/25" />
 
-            <div className="mb-3 flex items-center gap-3 overflow-x-auto no-scrollbar rounded-2xl border border-[#dbdbdb] bg-[#fafafa] px-3 py-2.5 dark:border-[#262626] dark:bg-[#1a1a1a]">
+            <div className="mb-3 flex items-center gap-3 overflow-x-auto no-scrollbar rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5">
               {recipients.length === 0 ? (
-                <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-                  Invite a friend to send gifts
-                </p>
+                <p className="text-xs text-white/65">Invite a friend to send gifts</p>
               ) : (
                 recipients.map(r => {
                   const active = selectedRecipient?.user_id === r.user_id
@@ -593,16 +720,16 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                           src={r.p?.avatar_url || '/logo.png'}
                           alt={r.p?.name || ''}
                           className={`h-11 w-11 rounded-full object-cover ${
-                            active ? 'ring-2 ring-[#0095f6]' : 'opacity-75 ring-1 ring-[#dbdbdb] dark:ring-[#363636]'
+                            active ? 'ring-2 ring-[#f472b6]' : 'opacity-75 ring-1 ring-white/25'
                           }`}
                         />
                         {active && (
-                          <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#0095f6] text-white">
+                          <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#ec4899] text-white">
                             <Check className="h-2.5 w-2.5 stroke-[3]" />
                           </span>
                         )}
                       </span>
-                      <span className="max-w-14 truncate text-[10px] font-medium text-black dark:text-white">
+                      <span className="max-w-14 truncate text-[10px] font-semibold text-white">
                         {r.p?.name || 'User'}
                       </span>
                     </button>
@@ -621,20 +748,20 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                     onClick={() => setGiftAmount(v)}
                     className={`relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl border p-2 transition-all active:scale-95 ${
                       active
-                        ? 'border-[#0095f6] bg-[#0095f6]/10'
-                        : 'border-[#dbdbdb] bg-[#fafafa] hover:bg-[#efefef] dark:border-[#262626] dark:bg-[#1a1a1a] dark:hover:bg-[#262626]'
+                        ? 'border-[#facc15] bg-[#facc15]/15 shadow-[0_0_16px_rgba(250,204,21,0.3)]'
+                        : 'border-white/10 bg-white/5 hover:bg-white/10'
                     }`}
                   >
-                    <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/50 text-white">
+                    <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/55 text-white">
                       <Play className="h-2.5 w-2.5 fill-current" />
                     </span>
-                    <div className="h-12 w-full overflow-hidden rounded-xl bg-black/90">
+                    <div className="h-12 w-full overflow-hidden rounded-xl bg-black/80">
                       <GiftThumb amount={v} />
                     </div>
-                    <p className="w-full truncate text-center text-[11px] font-semibold text-black dark:text-white">
+                    <p className="w-full truncate text-center text-[11px] font-bold text-white">
                       {meta.label}
                     </p>
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-amber-500 tabular-nums">
+                    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold text-[#fde047] tabular-nums">
                       <Coins className="h-2.5 w-2.5" />
                       {label}
                     </span>
@@ -643,17 +770,17 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
               })}
             </div>
 
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-full border border-[#dbdbdb] bg-[#fafafa] p-1.5 pl-3.5 dark:border-[#262626] dark:bg-[#1a1a1a]">
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-full border border-white/15 bg-white/8 p-1.5 pl-4">
               <div className="flex min-w-0 items-center gap-2">
-                <Coins className="h-4 w-4 shrink-0 text-amber-500" />
-                <span className="truncate font-mono text-xs font-semibold text-black tabular-nums dark:text-white">
+                <Coins className="h-4 w-4 shrink-0 text-[#fde047]" />
+                <span className="truncate font-mono text-xs font-bold text-white tabular-nums">
                   {Number(me.coins).toLocaleString('en-IN')}
                 </span>
               </div>
               <button
                 disabled={!selectedRecipient || sendingGift}
                 onClick={sendGift}
-                className="flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#0095f6] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1877f2] active:scale-95 disabled:opacity-45"
+                className="flex min-h-[42px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#f472b6] to-[#ec4899] px-6 font-display text-sm font-bold text-white shadow-lg active:scale-95 disabled:opacity-45"
               >
                 <Gift className="h-4 w-4" />
                 {sendingGift ? 'Sending…' : `Send ${GIFTS[giftAmount]}`}
@@ -663,62 +790,60 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
         </>
       )}
 
-      {/* Room Options Sheet (Sound toggle, Seat info, Invite, Share, Leave) */}
+      {/* Room Tools & Games Sheet */}
       {moreOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 backdrop-blur-[2px] anim-fade-in">
-          <div className="ms-glass-strong w-full max-w-md space-y-3 p-5 anim-sheet-up">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-[2px] anim-fade-in">
+          <div className="ms-dark-sheet w-full max-w-md space-y-3 p-5 pb-7 anim-sheet-up">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-black dark:text-white">Room Controls</h3>
+              <h3 className="font-display text-lg font-bold text-white">Room Controls</h3>
               <button
                 aria-label="Close"
                 onClick={() => setMoreOpen(false)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#737373] hover:bg-[#f5f5f5] dark:text-[#a8a8a8] dark:hover:bg-[#262626]"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             {mine?.seat && (
-              <p className="ms-status text-center text-xs">
-                You are on seat {mine.seat}
+              <p className="rounded-xl bg-emerald-500/20 px-3 py-2 text-center text-xs font-semibold text-emerald-200">
+                Seated on Seat {mine.seat}
                 {mine.muted ? ' · muted by host' : ''}
               </p>
             )}
-            <button
-              className="btn-ghost w-full"
-              onClick={() => {
-                offRef.current = !off
-                audio.current?.querySelectorAll('audio').forEach(a => (a.muted = !off))
-                setOff(!off)
-                setMoreOpen(false)
-              }}
-            >
-              {off ? <Volume2 className="h-4 w-4 text-[#0095f6]" /> : <VolumeX className="h-4 w-4" />}
-              {off ? 'Turn Sound On' : 'Turn Sound Off'}
-            </button>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
-                className="btn-sm min-h-[42px]"
+                className="btn-mint-sm min-h-[44px]"
                 onClick={() => {
                   inviteFriends()
                   setMoreOpen(false)
                 }}
               >
-                <UserPlus className="h-4 w-4 text-[#0095f6]" />
+                <UserPlus className="h-4 w-4" />
                 Invite Friends
               </button>
               <button
-                className="btn-sm min-h-[42px]"
+                className="btn-gold-sm min-h-[44px]"
                 onClick={() => {
                   shareToWorld()
                   setMoreOpen(false)
                 }}
               >
-                <Sparkles className="h-4 w-4 text-[#0095f6]" />
+                <Sparkles className="h-4 w-4" />
                 World Chat
               </button>
             </div>
             <button
-              className="btn-danger w-full"
+              className="btn"
+              onClick={() => {
+                setMoreOpen(false)
+                setGamesOpen(true)
+              }}
+            >
+              <Gamepad2 className="h-4 w-4" />
+              Play Mini Games
+            </button>
+            <button
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-rose-400/40 bg-rose-500/20 text-sm font-bold text-rose-200"
               onClick={() => {
                 setMoreOpen(false)
                 leaveRoom()
@@ -731,9 +856,28 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
         </div>
       )}
 
+      {/* Play Mini-Games Sheet inside Room */}
+      {gamesOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-2 backdrop-blur-sm sm:items-center anim-fade-in">
+          <div className="ms-glass-strong max-h-[88dvh] w-full max-w-lg overflow-y-auto p-4 anim-sheet-up">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-[#2b1f3d]">Games World</h3>
+              <button
+                aria-label="Close games"
+                onClick={() => setGamesOpen(false)}
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <Games />
+          </div>
+        </div>
+      )}
+
       {/* Inspect Profile Modal */}
       {view && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
           <div className="ms-glass-strong max-h-[88dvh] w-full max-w-md overflow-y-auto p-4 anim-sheet-up">
             <Profile me={me} id={view} close={() => setView(undefined)} />
           </div>

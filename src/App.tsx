@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { KeyRound, Loader2, Mail, ShieldAlert } from 'lucide-react'
 import { db, isSupabaseConfigured } from './supabase'
 import { loadAssets } from './media'
+import { GAME_ASSETS } from './gameAssets'
 import Home from './Home'
 import Panel from './Panel'
 import Onboarding from './Onboarding'
@@ -35,6 +36,13 @@ function GoogleIcon() {
 function StageShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="ms-stage flex items-center justify-center p-4 sm:p-6">
+      <div className="pointer-events-none fixed inset-0 z-0">
+        <img
+          src={GAME_ASSETS.pastelCloudBg}
+          alt=""
+          className="h-full w-full object-cover"
+        />
+      </div>
       <div className="relative z-10 w-full">{children}</div>
     </div>
   )
@@ -79,27 +87,27 @@ function Login() {
           <img
             src="/logo.png"
             alt="Masti Star"
-            className="mx-auto w-28 rounded-2xl border border-[#dbdbdb] dark:border-[#262626]"
+            className="mx-auto w-28 rounded-3xl border-4 border-white shadow-[0_14px_30px_-10px_rgba(236,72,153,0.45)] anim-float"
           />
-          <h1 className="text-2xl font-bold tracking-tight text-black dark:text-white">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-[#2b1f3d]">
             Masti Star
           </h1>
-          <p className="text-sm text-[#737373] dark:text-[#a8a8a8]">
-            Live Voice · Chat · Games
+          <p className="text-sm font-semibold text-[#6e6082]">
+            Voice Party · Gifts · Games World
           </p>
         </div>
 
-        <section className="ms-glass space-y-4 p-6">
+        <section className="ms-glass-strong space-y-4 p-6">
           <div className="space-y-1 text-center">
-            <h2 className="text-base font-semibold text-black dark:text-white">Sign in to continue</h2>
-            <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-              Fast, passwordless sign-in with Google or email
+            <h2 className="font-display text-lg font-bold text-[#2b1f3d]">Enter the Party</h2>
+            <p className="text-xs text-[#6e6082]">
+              Quick sign-in with Google or email code
             </p>
           </div>
 
           {!isNative && (
             <button
-              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#dbdbdb] bg-white px-4 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#f5f5f5] active:scale-[0.98] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white dark:hover:bg-[#262626]"
+              className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-full border-2 border-[#efe5fa] bg-white px-4 py-2.5 text-sm font-bold text-[#2b1f3d] shadow-sm transition-all hover:border-[#f9a8d4] active:scale-[0.98]"
               onClick={() =>
                 db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } })
               }
@@ -111,17 +119,17 @@ function Login() {
 
           {!isNative && (
             <div className="flex items-center gap-3">
-              <span className="h-px flex-1 bg-[#dbdbdb] dark:bg-[#262626]" />
-              <span className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">OR</span>
-              <span className="h-px flex-1 bg-[#dbdbdb] dark:bg-[#262626]" />
+              <span className="h-px flex-1 bg-[#efe5fa]" />
+              <span className="text-xs font-bold text-[#9c8cb3]">OR</span>
+              <span className="h-px flex-1 bg-[#efe5fa]" />
             </div>
           )}
 
           <div className="space-y-3">
             <div className="relative">
-              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373] dark:text-[#a8a8a8]" />
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#ec4899]" />
               <input
-                className="field pl-10"
+                className="field rounded-full pl-10"
                 type="email"
                 placeholder="Email address"
                 value={email}
@@ -131,16 +139,16 @@ function Login() {
 
             {sent && (
               <div className="relative anim-fade-up">
-                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0095f6]" />
+                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#ec4899]" />
                 <input
-                  className="field pl-10 text-center font-mono text-base font-semibold tracking-[0.45em] tabular-nums"
+                  className="field rounded-full pl-10 text-center font-mono text-base font-semibold tracking-[0.45em] tabular-nums"
                   inputMode="numeric"
                   maxLength={6}
                   placeholder="000000"
                   value={code}
                   onChange={e => type(e.target.value)}
                 />
-                <p className="mt-1.5 text-center text-xs text-[#0095f6]">
+                <p className="mt-1.5 text-center text-xs font-semibold text-[#ec4899]">
                   Enter the 6-digit code sent to your email.
                 </p>
               </div>
@@ -164,10 +172,14 @@ function LoadingView() {
   return (
     <StageShell>
       <div className="mx-auto flex max-w-xs flex-col items-center space-y-4 text-center anim-fade-in">
-        <img src="/logo.png" alt="Masti Star" className="w-24 rounded-2xl border border-[#dbdbdb] dark:border-[#262626]" />
-        <p className="flex items-center gap-2 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
-          <Loader2 className="h-4 w-4 animate-spin text-[#0095f6]" />
-          Loading Masti Star…
+        <img
+          src="/logo.png"
+          alt="Masti Star"
+          className="w-24 rounded-3xl border-4 border-white shadow-lg anim-float"
+        />
+        <p className="flex items-center gap-2 font-display text-sm font-bold text-[#2b1f3d]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#ec4899]" />
+          Entering Masti Star…
         </p>
       </div>
     </StageShell>
@@ -178,7 +190,6 @@ export default function App() {
   const [session, setSession] = useState<any>(undefined)
   const [me, setMe] = useState<any>(undefined)
   const [error, setError] = useState('')
-
   const [assetsReady, setAssetsReady] = useState(false)
 
   const load = async () => {
@@ -217,9 +228,9 @@ export default function App() {
     return (
       <StageShell>
         <main className="ms-glass-strong mx-auto max-w-sm space-y-3 p-6 text-center anim-scale-in">
-          <img src="/logo.png" alt="Masti Star" className="mx-auto w-36" />
-          <h1 className="font-display text-lg font-bold text-black dark:text-white">Configuration required</h1>
-          <p className="text-sm text-[#737373] dark:text-[#a8a8a8]">
+          <img src="/logo.png" alt="Masti Star" className="mx-auto w-28 rounded-2xl" />
+          <h1 className="font-display text-lg font-bold text-[#2b1f3d]">Configuration required</h1>
+          <p className="text-sm text-[#6e6082]">
             Missing Supabase configuration. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment.
           </p>
         </main>
@@ -230,8 +241,8 @@ export default function App() {
     return (
       <StageShell>
         <main className="ms-glass-strong mx-auto max-w-sm space-y-3 p-6 text-center anim-scale-in">
-          <ShieldAlert className="mx-auto h-10 w-10 text-rose-500 dark:text-rose-400" />
-          <p className="text-sm text-rose-600 dark:text-rose-200">{error}</p>
+          <ShieldAlert className="mx-auto h-10 w-10 text-rose-500" />
+          <p className="text-sm font-semibold text-rose-600">{error}</p>
         </main>
       </StageShell>
     )
@@ -243,9 +254,9 @@ export default function App() {
     return (
       <StageShell>
         <main className="ms-glass-strong mx-auto max-w-sm space-y-3 p-6 text-center anim-scale-in">
-          <ShieldAlert className="mx-auto h-10 w-10 text-rose-500 dark:text-rose-400" />
-          <h1 className="font-display text-xl font-bold text-black dark:text-white">Account Suspended</h1>
-          <p className="text-sm text-[#737373] dark:text-[#a8a8a8]">Your account is suspended</p>
+          <ShieldAlert className="mx-auto h-10 w-10 text-rose-500" />
+          <h1 className="font-display text-xl font-bold text-[#2b1f3d]">Account Suspended</h1>
+          <p className="text-sm text-[#6e6082]">Your account is suspended</p>
         </main>
       </StageShell>
     )

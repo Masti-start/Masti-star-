@@ -2,53 +2,35 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Fredoka", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --color-brand: #0095f6;
-  --color-brand-hover: #1877f2;
-  --color-dark-bg: #000000;
-  --color-dark-card: #121212;
-  --color-dark-border: #262626;
-  --color-dark-muted: #a8a8a8;
-  --color-light-bg: #ffffff;
-  --color-light-card: #f5f5f5;
-  --color-light-border: #dbdbdb;
-  --color-light-muted: #737373;
+  --color-brand: #ec4899;
+  --color-brand-mint: #2dd4bf;
+  --color-brand-gold: #f59e0b;
+  --color-ink: #2b1f3d;
+  --color-ink-muted: #6e6082;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #ffffff;
-    color: #000000;
-    color-scheme: light;
+    background-color: #faf6ff;
+    color: #2b1f3d;
     -webkit-tap-highlight-color: transparent;
-  }
-
-  html.dark {
-    background-color: #000000;
-    color: #ffffff;
-    color-scheme: dark;
   }
 
   body {
     min-height: 100dvh;
-    background-color: #ffffff;
-    color: #000000;
+    background-color: #faf6ff;
+    color: #2b1f3d;
     overflow-x: hidden;
-    transition: background-color 180ms ease, color 180ms ease;
-  }
-
-  html.dark body {
-    background-color: #000000;
-    color: #ffffff;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     text-wrap: balance;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
   }
 
   button, a, input, select, textarea {
@@ -60,97 +42,95 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #0095f6;
+    outline: 2px solid #ec4899;
     outline-offset: 2px;
   }
 }
 
 @layer components {
-  /* Clean Instagram-style App Stage (Dual Theme) */
+  /* Dreamy Pastel Game-World Canvas */
   .ms-stage {
-    @apply relative isolate min-h-dvh w-full overflow-x-clip bg-white text-black dark:bg-black dark:text-white;
+    @apply relative isolate min-h-dvh w-full overflow-x-clip bg-[#faf7ff] text-[#2b1f3d];
   }
 
-  /* Subtle ambient layer kept empty/clean in Instagram design */
-  .ms-ambient {
-    @apply pointer-events-none fixed inset-0 z-0 overflow-hidden bg-white dark:bg-black;
-  }
-
-  .ms-scrim {
-    @apply pointer-events-none absolute inset-0;
-  }
-
-  /* Optional theme animation overlay strictly in Dark Mode without blocking clicks */
+  /* Optional Dark-Room Theme Video FX Overlay (never blocks clicks!) */
   .ms-theme-over {
-    @apply pointer-events-none fixed inset-0 z-[35] h-full w-full object-cover mix-blend-screen;
+    @apply pointer-events-none fixed inset-0 z-[15] h-full w-full object-cover mix-blend-screen;
   }
 
-  /* Readability helper */
-  .ms-text-crisp {
-    @apply text-black dark:text-white;
-  }
-
-  /* Primary Clean Card Surface */
+  /* Crisp Elevated Game-World Card */
   .ms-glass {
-    @apply rounded-2xl border border-[#dbdbdb] bg-white dark:border-[#262626] dark:bg-[#121212];
+    @apply rounded-[26px] border border-[#f0e6fb] bg-white/95 shadow-[0_10px_30px_-14px_rgba(124,77,178,0.2)];
   }
 
   .ms-glass-strong {
-    @apply rounded-3xl border border-[#dbdbdb] bg-white shadow-[0_18px_48px_-14px_rgba(0,0,0,0.22)] dark:border-[#262626] dark:bg-[#121212] dark:shadow-[0_22px_54px_-16px_rgba(0,0,0,0.92)];
+    @apply rounded-[28px] border border-[#eadbf9] bg-white shadow-[0_22px_50px_-16px_rgba(62,24,105,0.28)];
   }
 
   .ms-card-interactive {
-    @apply rounded-2xl border border-[#dbdbdb] bg-white transition-colors duration-150 ease-out hover:bg-[#fafafa] active:scale-[0.99] dark:border-[#262626] dark:bg-[#121212] dark:hover:bg-[#1a1a1a];
+    @apply rounded-[22px] border border-[#f0e6fb] bg-white shadow-[0_8px_22px_-12px_rgba(124,77,178,0.2)] transition-all duration-150 hover:shadow-[0_12px_26px_-12px_rgba(236,72,153,0.28)] active:scale-[0.98];
   }
 
-  /* Highlighted VIP / Spotlight Card (matches warm light cream & sleek dark charcoal in spec) */
+  /* Dark Card for Voice Room Sheets */
+  .ms-dark-sheet {
+    @apply rounded-t-[30px] border-t border-white/15 bg-[#120b22]/96 text-white shadow-[0_-20px_50px_rgba(0,0,0,0.65)] backdrop-blur-2xl;
+  }
+
+  /* Royal Gold VIP / SVIP Card */
   .ms-gold-card {
-    @apply rounded-2xl border border-amber-300/70 bg-gradient-to-b from-[#fffbeb] to-[#fef3c7] text-black dark:border-[#262626] dark:from-[#1c1917] dark:to-[#121212] dark:text-white;
+    @apply rounded-[26px] border border-amber-300/70 bg-gradient-to-br from-[#23143c] via-[#1c1033] to-[#2e1745] text-white shadow-[0_16px_36px_-14px_rgba(45,16,74,0.65)];
   }
 
-  /* Empty State Card */
+  /* Empty State */
   .ms-empty {
-    @apply flex flex-col items-center justify-center gap-3 rounded-2xl border border-[#dbdbdb] bg-[#fafafa] px-6 py-10 text-center dark:border-[#262626] dark:bg-[#121212];
+    @apply flex flex-col items-center justify-center gap-3 rounded-[26px] border border-[#efe5fa] bg-white/90 px-6 py-10 text-center shadow-[0_8px_24px_-16px_rgba(124,77,178,0.18)];
   }
 
   .ms-empty-icon {
-    @apply flex h-14 w-14 items-center justify-center rounded-full border border-[#dbdbdb] bg-white text-[#737373] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-[#a8a8a8];
+    @apply flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#fce7f3] to-[#e0f7f4] text-[#d9468f];
   }
 
-  /* Clean Instagram-Style Inputs */
+  /* Playful Inputs */
   .field {
-    @apply min-h-[44px] w-full rounded-xl border border-[#dbdbdb] bg-[#efefef] px-3.5 py-2.5 text-sm font-normal text-black placeholder:text-[#737373] transition-colors duration-150 focus:border-[#0095f6] focus:bg-white focus:outline-none dark:border-[#262626] dark:bg-[#121212] dark:text-white dark:placeholder:text-[#a8a8a8] dark:focus:border-[#0095f6] dark:focus:bg-[#1a1a1a] [&>option]:bg-white [&>option]:text-black dark:[&>option]:bg-[#121212] dark:[&>option]:text-white;
+    @apply min-h-[44px] w-full rounded-2xl border border-[#e6d8f7] bg-[#f8f3ff] px-3.5 py-2.5 text-sm font-medium text-[#2b1f3d] placeholder:text-[#8c7ba3] transition-colors duration-150 focus:border-[#ec4899] focus:bg-white focus:outline-none [&>option]:bg-white [&>option]:text-[#2b1f3d];
   }
 
   textarea.field {
     @apply min-h-[88px] resize-none;
   }
 
-  /* Primary Brand Button (#0095F6) */
+  /* Glossy Game-World Primary Button (Pink/Rose candy bevel) */
   .btn {
-    @apply relative inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0095f6] px-5 py-2.5 text-sm font-semibold text-white transition-all duration-150 ease-out hover:bg-[#1877f2] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
+    @apply relative inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#f9a8d4] via-[#ec4899] to-[#db2777] px-6 py-2.5 font-display text-sm font-semibold text-white shadow-[0_6px_0_-2px_#be185d,0_12px_22px_-10px_rgba(219,39,119,0.6)] transition-all duration-150 hover:brightness-105 active:translate-y-[2px] active:shadow-[0_3px_0_-1px_#be185d] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none;
   }
 
-  /* Secondary Flat Button (Instagram Edit Profile style) */
+  /* Secondary Soft Button */
   .btn-ghost {
-    @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#dbdbdb] bg-[#efefef] px-4 py-2 text-sm font-semibold text-black transition-all duration-150 ease-out hover:bg-[#e4e4e4] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#262626] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333];
+    @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-full border border-[#e5d6f5] bg-white px-4 py-2 text-sm font-semibold text-[#3f2c5c] shadow-[0_4px_12px_-6px_rgba(90,48,140,0.16)] transition-all duration-150 hover:bg-[#faf5ff] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
   }
 
+  /* Danger Soft Button */
   .btn-danger {
-    @apply inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-600 transition-all duration-150 ease-out hover:bg-rose-500/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 dark:text-rose-400;
+    @apply inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-600 transition-all duration-150 hover:bg-rose-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
   }
 
   .btn-sm {
-    @apply inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dbdbdb] bg-[#efefef] px-3 py-1.5 text-xs font-semibold text-black transition-all duration-150 hover:bg-[#e4e4e4] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#262626] dark:bg-[#262626] dark:text-white dark:hover:bg-[#363636];
+    @apply inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[#e5d6f5] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#3f2c5c] shadow-sm transition-all duration-150 hover:bg-[#faf5ff] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
   }
 
+  /* Royal Gold / Pink Small Action Button */
   .btn-gold-sm {
-    @apply inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0095f6] px-3.5 py-1.5 text-xs font-semibold text-white transition-all duration-150 hover:bg-[#1877f2] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-b from-[#fcd34d] via-[#f59e0b] to-[#d97706] px-4 py-1.5 text-xs font-bold text-[#2f1600] shadow-[0_3px_0_-1px_#b45309] transition-all duration-150 hover:brightness-105 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-40;
   }
 
-  /* Segmented Capsule Pill Tabs (exact spec: Rooms | World Chat | Leaderboard & Primary | General) */
+  /* Mint Action Pill */
+  .btn-mint-sm {
+    @apply inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-b from-[#5eead4] to-[#14b8a6] px-4 py-1.5 text-xs font-bold text-[#05332d] shadow-[0_3px_0_-1px_#0f766e] transition-all duration-150 hover:brightness-105 active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-40;
+  }
+
+  /* Rounded Segmented Tabs */
   .ms-tabs {
-    @apply flex items-center gap-1 overflow-x-auto rounded-full border border-[#dbdbdb] bg-[#efefef] p-1 dark:border-[#262626] dark:bg-[#121212];
+    @apply flex items-center gap-1 overflow-x-auto rounded-full border border-[#eddff9] bg-[#f4ecfc] p-1;
     scrollbar-width: none;
   }
   .ms-tabs::-webkit-scrollbar {
@@ -158,121 +138,119 @@
   }
 
   .ms-tab {
-    @apply min-h-[36px] flex-1 cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#737373] transition-all duration-150 hover:text-black active:scale-95 dark:text-[#a8a8a8] dark:hover:text-white;
+    @apply min-h-[36px] flex-1 cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-bold text-[#6e6082] transition-all duration-150 hover:text-[#2b1f3d] active:scale-95;
   }
 
   .ms-tab-active {
-    @apply bg-[#0095f6] text-white shadow-sm hover:text-white dark:bg-[#0095f6] dark:text-white dark:hover:text-white;
+    @apply bg-gradient-to-r from-[#f472b6] to-[#ec4899] text-white shadow-[0_4px_12px_-4px_rgba(236,72,153,0.6)] hover:text-white;
   }
 
-  /* Instagram List Row */
+  /* List Row */
   .ms-row {
-    @apply flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#f5f5f5] active:bg-[#efefef] dark:hover:bg-[#1a1a1a] dark:active:bg-[#262626];
+    @apply flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#fcf8ff] active:bg-[#f6edff];
   }
 
-  /* Alerts & Status Messages */
+  /* Alerts & Status */
   .ms-alert {
-    @apply rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-700 empty:hidden dark:text-rose-200;
+    @apply rounded-2xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700 empty:hidden;
   }
 
   .ms-status {
-    @apply rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-700 empty:hidden dark:text-emerald-200;
+    @apply rounded-2xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700 empty:hidden;
   }
 
-  /* Shimmering Skeleton Loader */
+  /* Skeleton Shimmer */
   .ms-skeleton {
-    @apply relative overflow-hidden rounded-xl bg-[#efefef] dark:bg-[#1c1c1c];
+    @apply relative overflow-hidden rounded-2xl bg-[#efe7f9];
   }
   .ms-skeleton::after {
     content: "";
     position: absolute;
     inset: 0;
     transform: translateX(-100%);
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.14) 50%,
-      transparent 100%
-    );
+    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.65) 50%, transparent 100%);
     animation: ms-shimmer 1.4s ease-in-out infinite;
   }
 
-  /* Upload Dropzone */
+  /* Upload Zone */
   .ms-upload-zone {
-    @apply flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-[#dbdbdb] bg-[#fafafa] px-4 py-3.5 text-left transition-colors hover:border-[#0095f6] active:scale-[0.99] dark:border-[#363636] dark:bg-[#121212] dark:hover:border-[#0095f6];
+    @apply flex cursor-pointer items-center gap-3 rounded-2xl border-2 border-dashed border-[#dcc9f2] bg-[#faf5ff] px-4 py-3.5 text-left transition-colors hover:border-[#ec4899] active:scale-[0.99];
   }
 
-  /* Progress Bar */
+  /* Rocket Progress Bar */
   .ms-progress {
-    @apply h-2 w-full overflow-hidden rounded-full bg-[#efefef] dark:bg-[#262626];
+    @apply h-2.5 w-full overflow-hidden rounded-full bg-white/15;
   }
   .ms-progress::-webkit-progress-bar {
     background: transparent;
     border-radius: 9999px;
   }
   .ms-progress::-webkit-progress-value {
-    background: linear-gradient(90deg, #0095f6, #ec4899, #fbbf24);
+    background: linear-gradient(90deg, #f472b6, #fbbf24, #34d399);
     border-radius: 9999px;
     transition: width 300ms ease-out;
   }
   .ms-progress::-moz-progress-bar {
-    background: linear-gradient(90deg, #0095f6, #ec4899, #fbbf24);
+    background: linear-gradient(90deg, #f472b6, #fbbf24, #34d399);
     border-radius: 9999px;
   }
 
-  /* Brand Heading Text */
-  .ms-gold-text {
-    @apply text-black dark:text-white;
-  }
-
-  /* Immersive Voice Room Stage (follows Light & Dark Mode cleanly!) */
+  /* Dark Voice Room Stage (cosmic obsidian matching screenshots!) */
   .ms-room-stage {
-    @apply bg-white text-black dark:bg-black dark:text-white;
+    background:
+      radial-gradient(circle at 50% 18%, rgba(124, 58, 237, 0.24), transparent 52%),
+      radial-gradient(circle at 80% 70%, rgba(236, 72, 153, 0.14), transparent 45%),
+      #06040b;
+    color: #ffffff;
   }
 
-  /* GPU-Accelerated Animation Utilities */
-  .anim-fade-up {
-    animation: ms-fade-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* Ornate Room Rank Frames (matching screenshot #1 Gold, #2 Ice, #3 Bronze!) */
+  .room-card-rank-1 {
+    border: 3px solid #facc15;
+    box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.65), 0 0 22px -2px rgba(250, 204, 21, 0.72), 0 12px 26px -10px rgba(180, 83, 9, 0.6);
   }
-  .anim-fade-in {
-    animation: ms-fade-in 0.2s ease-out both;
+  .room-card-rank-2 {
+    border: 3px solid #7dd3fc;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55), 0 0 20px -2px rgba(125, 211, 252, 0.68), 0 12px 26px -10px rgba(3, 105, 161, 0.5);
   }
-  .anim-scale-in {
-    animation: ms-scale-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  .room-card-rank-3 {
+    border: 3px solid #fdba74;
+    box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.5), 0 0 18px -2px rgba(251, 146, 60, 0.6), 0 12px 24px -10px rgba(154, 52, 18, 0.45);
   }
-  .anim-sheet-up {
-    animation: ms-sheet-up 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-  .anim-float {
-    animation: ms-float 5.2s ease-in-out infinite;
-  }
-  .anim-glow {
-    animation: ms-glow-breathe 3.8s ease-in-out infinite;
-  }
-  .anim-bell:hover {
-    animation: ms-bell-swing 0.5s ease-in-out;
-  }
-  .no-scrollbar {
-    scrollbar-width: none;
-  }
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-  }
-}
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(128, 128, 128, 0.28);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 149, 246, 0.55);
+  /* Royal Palace Leaderboard Banner Row */
+  .palace-row {
+    background: linear-gradient(90deg, rgba(112, 14, 28, 0.94) 0%, rgba(145, 22, 34, 0.94) 50%, rgba(92, 10, 22, 0.94) 100%);
+    border: 1.5px solid #e6b85c;
+    box-shadow: inset 0 1px 0 rgba(255, 232, 179, 0.55), 0 6px 16px -6px rgba(0, 0, 0, 0.65);
+  }
+
+  .palace-toggle {
+    background: linear-gradient(180deg, #3c1016 0%, #24070c 100%);
+    border: 2px solid #e3b357;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7), 0 6px 16px -6px rgba(0, 0, 0, 0.6);
+  }
+
+  .palace-toggle-active {
+    background: linear-gradient(180deg, #ffe39e 0%, #e5a93b 55%, #b87816 100%);
+    color: #361a00;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.75), 0 2px 8px rgba(229, 169, 59, 0.45);
+  }
+
+  /* Floating Pastel Bottom Dock (exact screenshot feel!) */
+  .ms-bottom-dock {
+    @apply rounded-full border border-white/80 bg-white/88 shadow-[0_14px_34px_-10px_rgba(124,77,178,0.28)] backdrop-blur-xl;
+  }
+
+  /* Animations */
+  .anim-fade-up { animation: ms-fade-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .anim-fade-in { animation: ms-fade-in 0.2s ease-out both; }
+  .anim-scale-in { animation: ms-scale-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .anim-sheet-up { animation: ms-sheet-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .anim-float { animation: ms-float 4.2s ease-in-out infinite; }
+  .anim-glow { animation: ms-glow-breathe 3.4s ease-in-out infinite; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
 .pb-safe {
@@ -283,42 +261,28 @@
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
-
 @keyframes ms-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-
 @keyframes ms-scale-in {
-  from { opacity: 0; transform: scale(0.96); }
+  from { opacity: 0; transform: scale(0.94); }
   to { opacity: 1; transform: scale(1); }
 }
-
 @keyframes ms-sheet-up {
-  from { opacity: 0; transform: translateY(24px); }
+  from { opacity: 0; transform: translateY(28px); }
   to { opacity: 1; transform: translateY(0); }
 }
-
 @keyframes ms-shimmer {
   100% { transform: translateX(100%); }
 }
-
 @keyframes ms-float {
   0%, 100% { transform: translateY(0px); }
   50% { transform: translateY(-6px); }
 }
-
 @keyframes ms-glow-breathe {
-  0%, 100% { opacity: 0.5; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(1.05); }
-}
-
-@keyframes ms-bell-swing {
-  0% { transform: rotate(0deg); }
-  20% { transform: rotate(12deg); }
-  45% { transform: rotate(-10deg); }
-  70% { transform: rotate(6deg); }
-  100% { transform: rotate(0deg); }
+  0%, 100% { opacity: 0.7; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.06); }
 }
 
 @media (prefers-reduced-motion: reduce) {

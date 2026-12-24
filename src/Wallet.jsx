@@ -16,6 +16,7 @@ import {
 import { db } from './supabase'
 import { url } from './media'
 import { Unlocks } from './social'
+import { PinkCoinStack3D, Wallet3D } from './GameIcons'
 
 const PACKS = [
   ['top_99', '₹99', '1.5M'],
@@ -65,7 +66,7 @@ function VipVideo({ plan, pay }) {
     })
   }, [])
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-[#dbdbdb] bg-black dark:border-[#262626]">
+    <div className="relative overflow-hidden rounded-2xl border border-amber-300/50 bg-black shadow-lg">
       <video
         ref={v}
         src={url(plan)}
@@ -89,7 +90,7 @@ function VipVideo({ plan, pay }) {
   )
 }
 
-export default function Wallet({ me, done, initialTab = 'VIP' }) {
+export default function Wallet({ me, done, initialTab = 'VIP', onOpenDaily }) {
   const [tab, setTab] = useState(initialTab)
   useEffect(() => {
     if (initialTab) setTab(initialTab)
@@ -152,58 +153,53 @@ export default function Wallet({ me, done, initialTab = 'VIP' }) {
 
   return (
     <section className="space-y-4 anim-fade-up">
-      {/* Clean Balance Hero Card (exact spec: Gold coin + balance + #0095F6 Recharge Coins) */}
-      <div className="ms-glass space-y-4 p-6 text-center">
-        <div className="flex items-center justify-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-400 text-black">
-            <Coins className="h-4 w-4" />
-          </span>
-          <p className="text-3xl font-bold tracking-tight text-black tabular-nums dark:text-white">
-            {Number(me.coins).toLocaleString('en-IN')}
-          </p>
+      {/* Coin Balance Hero Card */}
+      <div className="ms-glass space-y-3 bg-gradient-to-br from-[#fff5fa] via-white to-[#f0fdfa] p-5 text-center">
+        <div className="flex items-center justify-center gap-2.5">
+          <Wallet3D className="h-11 w-11" />
+          <div className="text-left">
+            <p className="text-xs font-semibold text-[#6e6082]">Your Coin Balance</p>
+            <p className="font-display text-3xl font-bold tracking-tight text-[#2b1f3d] tabular-nums">
+              {Number(me.coins).toLocaleString('en-IN')}
+            </p>
+          </div>
         </div>
-        <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">Your Coin Balance</p>
-        <button className="btn" onClick={() => setTab('Top-up')}>
-          Recharge Coins
-        </button>
-        <button className="btn-ghost w-full" onClick={() => rpc('claim', { p_what: 'daily' })}>
-          <Gift className="h-4 w-4 text-amber-500" />
-          Claim daily 500k
-        </button>
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button className="btn" onClick={() => setTab('Top-up')}>
+            <Coins className="h-4 w-4" />
+            Recharge
+          </button>
+          <button
+            className="btn-mint-sm min-h-[46px] text-sm"
+            onClick={() => (onOpenDaily ? onOpenDaily() : rpc('claim', { p_what: 'daily' }))}
+          >
+            <Gift className="h-4 w-4" />
+            Daily 500k
+          </button>
+        </div>
       </div>
 
-      {/* Quick Instagram List Rows (VIP / Partner / Assets / Help) */}
-      <div className="ms-glass divide-y divide-[#efefef] overflow-hidden dark:divide-[#262626]">
-        {[
-          { id: 'Top-up', label: 'Coin Packages', desc: 'Top up balance via Razorpay', Icon: Coins },
-          { id: 'VIP', label: 'VIP Membership', desc: 'Unlock premium badges & benefits', Icon: Crown },
-          { id: 'Partner', label: 'Partner Program', desc: 'Coin seller discount rate', Icon: Handshake },
-          { id: 'Assets', label: 'My Items', desc: 'Equip frames, entries & unlocks', Icon: Film },
-          { id: 'Help', label: 'Help & Support', desc: 'Chat with support team', Icon: HelpCircle },
-        ].map(({ id, label, desc, Icon }) => (
+      {/* Section Tabs */}
+      <div className="ms-tabs">
+        {['VIP', 'Top-up', 'Partner', 'Assets', 'Help'].map(t => (
           <button
-            key={id}
-            onClick={() => setTab(id)}
-            className={`ms-row ${tab === id ? 'bg-[#0095f6]/8 dark:bg-[#0095f6]/12' : ''}`}
+            key={t}
+            className={`ms-tab ${tab === t ? 'ms-tab-active' : ''}`}
+            onClick={() => setTab(t)}
           >
-            <Icon className="h-5 w-5 shrink-0 text-[#0095f6]" />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-black dark:text-white">{label}</p>
-              <p className="truncate text-xs text-[#737373] dark:text-[#a8a8a8]">{desc}</p>
-            </div>
-            <ChevronRight className="h-4 w-4 shrink-0 text-[#737373] dark:text-[#a8a8a8]" />
+            {t}
           </button>
         ))}
       </div>
 
-      {/* Highlighted VIP CTA Card (matches warm cream light / charcoal dark card in spec) */}
+      {/* Royal SVIP Card */}
       {tab === 'VIP' && (
         <div className="ms-gold-card space-y-4 p-5 anim-fade-in">
           <div className="text-center">
-            <Crown className="mx-auto mb-1.5 h-7 w-7 text-amber-500" />
-            <h3 className="text-base font-bold text-black dark:text-white">Become a VIP</h3>
-            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#a8a8a8]">
-              Get a badge, special frames, banners, and daily coin rewards.
+            <Crown className="mx-auto mb-1.5 h-8 w-8 fill-[#facc15] text-[#fef08a]" />
+            <h3 className="font-display text-xl font-bold text-[#fef08a]">SVIP Royal Plans</h3>
+            <p className="mt-0.5 text-xs text-amber-100/80">
+              Unlock royal frames, entry animations, profile banners & daily coins
             </p>
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -215,10 +211,10 @@ export default function Wallet({ me, done, initialTab = 'VIP' }) {
               <button
                 key={p}
                 onClick={() => setPlan(p)}
-                className={`min-h-[40px] cursor-pointer rounded-xl border px-2 py-2 text-xs font-semibold transition-all active:scale-95 ${
+                className={`min-h-[42px] cursor-pointer rounded-2xl border px-2 py-2 text-xs font-bold transition-all active:scale-95 ${
                   p === plan
-                    ? 'border-[#0095f6] bg-[#0095f6] text-white'
-                    : 'border-[#dbdbdb] bg-white text-black dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white'
+                    ? 'border-[#fde047] bg-gradient-to-b from-[#fef08a] to-[#f59e0b] text-[#311600]'
+                    : 'border-white/20 bg-white/10 text-white'
                 }`}
               >
                 {l}
@@ -226,12 +222,12 @@ export default function Wallet({ me, done, initialTab = 'VIP' }) {
             ))}
           </div>
           <VipVideo key={plan} plan={plan} pay={() => buy(plan, refresh, setMsg)} />
-          <button className="btn" onClick={() => buy(plan, refresh, setMsg)}>
+          <button className="btn-gold-sm min-h-[48px] w-full text-sm" onClick={() => buy(plan, refresh, setMsg)}>
             Upgrade to VIP
           </button>
           {vips.some(v => v.plan === plan && new Date(v.expires_at).getTime() > now) && (
-            <button className="btn-ghost w-full" onClick={() => rpc('claim', { p_what: plan })}>
-              <Crown className="h-4 w-4 text-amber-500" />
+            <button className="btn-mint-sm min-h-[44px] w-full text-sm" onClick={() => rpc('claim', { p_what: plan })}>
+              <Crown className="h-4 w-4" />
               Claim today’s VIP coins
             </button>
           )}
@@ -239,17 +235,20 @@ export default function Wallet({ me, done, initialTab = 'VIP' }) {
       )}
 
       {tab === 'Top-up' && (
-        <div className="ms-glass divide-y divide-[#efefef] overflow-hidden dark:divide-[#262626] anim-fade-in">
+        <div className="space-y-2.5 anim-fade-in">
           {PACKS.map(([id, price, coins]) => (
-            <button key={id} className="ms-row" onClick={() => buy(id, refresh, setMsg)}>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/20 text-amber-500">
-                <Sparkles className="h-5 w-5" />
-              </span>
+            <button
+              key={id}
+              onClick={() => buy(id, refresh, setMsg)}
+              className="ms-card-interactive flex w-full cursor-pointer items-center gap-3 p-3.5 text-left"
+            >
+              <PinkCoinStack3D className="h-12 w-14 shrink-0" />
               <div className="min-w-0 flex-1">
-                <p className="text-base font-bold text-black tabular-nums dark:text-white">{coins}</p>
-                <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">Gold Coins</p>
+                <p className="font-display text-lg font-bold text-[#2b1f3d] tabular-nums">{coins}</p>
+                <p className="text-xs font-medium text-[#6e6082]">Masti Star Coins</p>
               </div>
               <span className="btn-gold-sm shrink-0">{price}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-[#9c8cb3]" />
             </button>
           ))}
         </div>
@@ -258,22 +257,23 @@ export default function Wallet({ me, done, initialTab = 'VIP' }) {
       {tab === 'Partner' && (
         <div className="ms-glass space-y-4 p-5 anim-fade-in">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0095f6]/12 text-[#0095f6]">
-              <Handshake className="h-5 w-5" />
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#fce7f3] to-[#ccfbf1] text-[#db2777]">
+              <Handshake className="h-6 w-6" />
             </span>
             <div>
-              <h3 className="text-base font-semibold text-black dark:text-white">Coin Seller Partner</h3>
-              <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-                Get the discount rate: ₹20 instead of ₹99.
+              <h3 className="font-display text-lg font-bold text-[#2b1f3d]">Coin Seller Partner</h3>
+              <p className="text-xs text-[#6e6082]">
+                Special discount rate: ₹20 instead of ₹99.
               </p>
             </div>
           </div>
           {partner ? (
-            <div className="rounded-xl border border-[#0095f6]/30 bg-[#0095f6]/10 px-4 py-3 text-sm font-medium capitalize text-black dark:text-white">
+            <div className="rounded-2xl border border-[#f9a8d4] bg-[#fdf2f8] px-4 py-3 text-sm font-bold capitalize text-[#be185d]">
               Request status: {partner}
             </div>
           ) : (
             <button className="btn" onClick={() => rpc('apply_partner')}>
+              <Sparkles className="h-4 w-4" />
               Apply to Partner Program
             </button>
           )}
@@ -289,17 +289,17 @@ export default function Wallet({ me, done, initialTab = 'VIP' }) {
                   {vips.map(v => (
                     <div
                       key={v.plan}
-                      className="space-y-2 rounded-xl border border-[#dbdbdb] bg-[#fafafa] p-3.5 dark:border-[#262626] dark:bg-[#1a1a1a]"
+                      className="space-y-2 rounded-2xl border border-[#efe5fa] bg-[#faf5ff] p-3.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-black dark:text-white">
+                        <span className="font-display text-sm font-bold text-[#2b1f3d]">
                           {v.plan.replace('vip_', 'VIP ₹')}
                         </span>
-                        <span className="font-mono text-xs text-[#737373] tabular-nums dark:text-[#a8a8a8]">
+                        <span className="font-mono text-xs font-bold text-[#ec4899] tabular-nums">
                           {left(v.expires_at)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#737373] dark:text-[#a8a8a8]">
+                      <p className="text-[11px] text-[#6e6082]">
                         Expires {new Date(v.expires_at).toLocaleString('en-IN')}
                       </p>
                       {new Date(v.expires_at).getTime() > now && (
@@ -311,10 +311,8 @@ export default function Wallet({ me, done, initialTab = 'VIP' }) {
                     </div>
                   ))}
                   {partner === 'approved' && (
-                    <div className="space-y-2 rounded-xl border border-[#0095f6]/30 bg-[#0095f6]/8 p-3.5">
-                      <p className="text-sm font-semibold text-black dark:text-white">
-                        Partner Cosmetics
-                      </p>
+                    <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-3.5">
+                      <p className="font-display text-sm font-bold text-[#2b1f3d]">Partner Cosmetics</p>
                       <div className="flex flex-wrap gap-2">
                         <Item id="partner" kind="frame" label="partner frame" />
                         <Item id="partner" kind="entry" label="partner entry" />
@@ -329,10 +327,8 @@ export default function Wallet({ me, done, initialTab = 'VIP' }) {
                   <div className="ms-empty-icon">
                     <Image className="h-6 w-6" />
                   </div>
-                  <p className="text-sm font-semibold text-black dark:text-white">No banners yet</p>
-                  <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-                    VIP banners unlock with active plans
-                  </p>
+                  <p className="font-display text-sm font-bold text-[#2b1f3d]">No banners yet</p>
+                  <p className="text-xs text-[#6e6082]">VIP banners unlock with active plans</p>
                 </div>
               ),
               Avatar: (
@@ -340,10 +336,8 @@ export default function Wallet({ me, done, initialTab = 'VIP' }) {
                   <div className="ms-empty-icon">
                     <UserRound className="h-6 w-6" />
                   </div>
-                  <p className="text-sm font-semibold text-black dark:text-white">No avatars yet</p>
-                  <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-                    Custom avatar packs appear here
-                  </p>
+                  <p className="font-display text-sm font-bold text-[#2b1f3d]">No avatars yet</p>
+                  <p className="text-xs text-[#6e6082]">Custom avatar packs appear here</p>
                 </div>
               ),
               Animation: (
@@ -351,10 +345,8 @@ export default function Wallet({ me, done, initialTab = 'VIP' }) {
                   <div className="ms-empty-icon">
                     <Film className="h-6 w-6" />
                   </div>
-                  <p className="text-sm font-semibold text-black dark:text-white">Entry Animations</p>
-                  <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-                    Equip your entry effects from the Frame tab
-                  </p>
+                  <p className="font-display text-sm font-bold text-[#2b1f3d]">Entry Animations</p>
+                  <p className="text-xs text-[#6e6082]">Equip your entry effects from Frame tab</p>
                 </div>
               ),
             }}
@@ -452,31 +444,31 @@ function Help({ me }) {
 
   return (
     <div className="ms-glass space-y-3 p-4 anim-fade-in">
-      <div className="flex items-center gap-2 border-b border-[#efefef] pb-3 text-sm font-medium text-black dark:border-[#262626] dark:text-white">
-        <HelpCircle className="h-4 w-4 text-[#0095f6]" />
+      <div className="flex items-center gap-2 border-b border-[#f0e6fb] pb-3 text-sm font-bold text-[#2b1f3d]">
+        <HelpCircle className="h-4 w-4 text-[#ec4899]" />
         <span>
           {agent
-            ? `You are now connected with ${agent.name}`
-            : 'We are connecting you to an agent...'}
+            ? `Connected with ${agent.name}`
+            : 'Customer Support Team'}
         </span>
       </div>
       <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
         {rows.length === 0 && (
-          <p className="py-6 text-center text-xs text-[#737373] dark:text-[#a8a8a8]">
-            Send a message below to reach support
+          <p className="py-6 text-center text-xs text-[#6e6082]">
+            Send a message below to reach our support team
           </p>
         )}
         {rows.map(r => (
           <div
             key={r.id}
-            className="rounded-xl border border-[#efefef] bg-[#fafafa] px-3.5 py-2.5 text-sm text-black dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white"
+            className="rounded-2xl border border-[#efe5fa] bg-[#faf5ff] px-3.5 py-2.5 text-sm text-[#2b1f3d]"
           >
-            <span className="font-semibold text-[#0095f6]">{r.name}:</span> {r.text}
+            <span className="font-bold text-[#db2777]">{r.name}:</span> {r.text}
             {r.src && (
               <img
                 src={r.src}
                 alt="Attachment"
-                className="mt-2 max-w-48 rounded-xl border border-[#dbdbdb] dark:border-[#262626]"
+                className="mt-2 max-w-48 rounded-xl border border-[#e6d8f7]"
               />
             )}
           </div>
@@ -484,15 +476,15 @@ function Help({ me }) {
       </div>
       <input
         className="field"
-        placeholder="Describe the problem"
+        placeholder="Describe your issue"
         value={text}
         onChange={e => setText(e.target.value)}
       />
       <label className="ms-upload-zone">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0095f6]/12 text-[#0095f6]">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#fce7f3] text-[#db2777]">
           <Paperclip className="h-4 w-4" />
         </span>
-        <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#6e6082]">
           {file ? file.name : 'Attach screenshot (optional)'}
         </span>
         <input
@@ -504,7 +496,7 @@ function Help({ me }) {
       </label>
       <button className="btn" disabled={!text && !file} onClick={send}>
         <Send className="h-4 w-4" />
-        Send
+        Send Message
       </button>
       <p className="ms-alert">{msg}</p>
     </div>

@@ -4,8 +4,8 @@ import {
   Award,
   Ban,
   Camera,
+  ChevronRight,
   Copy,
-  Crown,
   ExternalLink,
   Flag,
   Heart,
@@ -13,14 +13,33 @@ import {
   Lock,
   LogOut,
   MessageSquare,
-  Moon,
+  Pencil,
+  Plus,
   ShieldOff,
   Sparkles,
-  Sun,
   UserPlus,
 } from 'lucide-react'
 import { Country, State } from 'country-state-city'
 import { db } from './supabase'
+import { GAME_ASSETS } from './gameAssets'
+import {
+  Backpack3D,
+  CoinSeller3D,
+  Feedback3D,
+  Games3D,
+  GlobeChat3D,
+  Hearts3D,
+  Invite3D,
+  Level3D,
+  LevelBadge,
+  Medal3D,
+  Settings3D,
+  ShieldHeart3D,
+  Store3D,
+  Svip3D,
+  Trophy3D,
+  Wallet3D,
+} from './GameIcons'
 import { Frame, url } from './media'
 import { BADGES } from './assets'
 
@@ -50,8 +69,8 @@ function ShowcaseTile({ title, videoKey, badge }) {
   if (!src) return null
   return (
     <div className="space-y-1.5">
-      <p className="text-xs font-semibold text-[#737373] dark:text-[#a8a8a8]">{title}</p>
-      <div className="relative h-24 w-24 overflow-hidden rounded-2xl border border-[#dbdbdb] bg-black dark:border-[#262626]">
+      <p className="font-display text-sm font-bold text-[#2b1f3d]">{title}</p>
+      <div className="relative h-28 w-28 overflow-hidden rounded-[22px] border-2 border-[#efe5fa] bg-[#12071f] shadow-md">
         <video
           src={src}
           muted
@@ -61,7 +80,7 @@ function ShowcaseTile({ title, videoKey, badge }) {
           preload="metadata"
           className="h-full w-full object-contain mix-blend-screen"
         />
-        <span className="absolute inset-x-1 bottom-1 truncate rounded-full bg-black/70 px-1.5 py-0.5 text-center font-mono text-[9px] font-semibold text-amber-300">
+        <span className="absolute inset-x-1.5 bottom-1.5 truncate rounded-full bg-black/65 px-2 py-0.5 text-center font-mono text-[9px] font-bold text-[#fde047]">
           {badge}
         </span>
       </div>
@@ -75,8 +94,14 @@ export default function Profile({
   close,
   chat,
   done,
-  theme,
-  toggleTheme,
+  isHub = false,
+  openWallet,
+  openGames,
+  openLeaderboard,
+  openWorld,
+  openPost,
+  openStory,
+  openBell,
   themeFx,
   toggleThemeFx,
 }) {
@@ -84,6 +109,8 @@ export default function Profile({
   const [posts, setPosts] = useState([])
   const [list, setList] = useState()
   const [edit, setEdit] = useState(false)
+  const [detailMode, setDetailMode] = useState(!isHub)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [badges, setBadges] = useState(false)
   const [msg, setMsg] = useState('')
   const [reportOpen, setReportOpen] = useState(false)
@@ -119,24 +146,26 @@ export default function Profile({
 
   if (!p) {
     return (
-      <div className="ms-glass space-y-4 p-6">
+      <div className="ms-glass m-4 space-y-4 p-6">
         <div className="ms-skeleton mx-auto h-24 w-24 rounded-full" />
         <div className="ms-skeleton mx-auto h-5 w-36" />
-        <div className="ms-skeleton h-10 w-full" />
+        <div className="ms-skeleton h-28 w-full" />
       </div>
     )
   }
 
   if (edit) {
     return (
-      <Edit
-        me={me}
-        close={() => {
-          setEdit(false)
-          get()
-          done?.()
-        }}
-      />
+      <div className="px-3.5 pt-2">
+        <Edit
+          me={me}
+          close={() => {
+            setEdit(false)
+            get()
+            done?.()
+          }}
+        />
+      </div>
     )
   }
 
@@ -144,233 +173,256 @@ export default function Profile({
   const entryBadge = own ? me.equipped_entry : p.entry
   const frameBadge = p.frame || (own ? me.equipped_frame : null)
 
-  return (
-    <div className="space-y-4 anim-fade-up">
-      {close && (
-        <button className="btn-sm" onClick={close}>
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back
-        </button>
-      )}
+  /* PROFILE HUB VIEW (Exact Screenshot 10-10-53-216 with 4-col 3D Pastel Menu Grid!) */
+  if (own && isHub && !detailMode) {
+    const menuItems = [
+      { label: 'Wallet', Comp: Wallet3D, onClick: () => openWallet?.('Top-up') },
+      { label: 'Coin Seller', Comp: CoinSeller3D, onClick: () => openWallet?.('Partner') },
+      {
+        label: 'Invite Friends',
+        Comp: Invite3D,
+        onClick: () => {
+          navigator.clipboard?.writeText(`${location.origin}/?ref=${p.uid}`)
+          setMsg('Invite link copied!')
+        },
+      },
+      { label: 'Medal', Comp: Medal3D, onClick: () => setDetailMode(true) },
+      { label: 'SVIP', Comp: Svip3D, tag: 'Join', onClick: () => openWallet?.('VIP') },
+      { label: 'Level', Comp: Level3D, onClick: () => openWallet?.('Assets') },
+      { label: 'Store', Comp: Store3D, onClick: () => openWallet?.('Top-up') },
+      { label: 'My Items', Comp: Backpack3D, onClick: () => openWallet?.('Assets') },
+      { label: 'Games', Comp: Games3D, onClick: () => openGames?.() },
+      { label: 'Leaderboard', Comp: Trophy3D, tag: 'Top', onClick: () => openLeaderboard?.() },
+      { label: 'World Chat', Comp: GlobeChat3D, onClick: () => openWorld?.() },
+      { label: 'Moments', Comp: Hearts3D, onClick: () => openPost?.() },
+      { label: 'Stories', Comp: ShieldHeart3D, onClick: () => openStory?.() },
+      { label: 'Feedback', Comp: Feedback3D, onClick: () => openWallet?.('Help') },
+      { label: 'Settings', Comp: Settings3D, onClick: () => setSettingsOpen(v => !v) },
+    ]
 
-      {/* Centered Instagram-style Profile Card */}
-      <div className="ms-glass space-y-4 p-5 text-center overflow-visible">
-        {p.banner && (
+    return (
+      <div className="relative min-h-dvh pb-6 anim-fade-in">
+        {/* Dreamy Pastel Cloud Header */}
+        <div className="relative overflow-hidden px-4 pb-6 pt-6">
           <img
-            src={p.banner}
-            alt="Profile banner"
-            className="h-28 w-full rounded-xl border border-[#dbdbdb] object-cover dark:border-[#262626]"
+            src={GAME_ASSETS.pastelCloudBg}
+            alt=""
+            className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
           />
-        )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#faf7ff]" />
 
-        {/* Centered Avatar with Frame Animation */}
-        <div className="relative mx-auto h-24 w-24 overflow-visible">
-          <img
-            src={p.avatar || '/logo.png'}
-            alt={p.name}
-            className="relative z-0 h-24 w-24 rounded-full border-2 border-[#dbdbdb] object-cover dark:border-[#262626]"
-          />
-          <Frame badge={frameBadge} scale="scale-[1.7]" />
-        </div>
-
-        <div className="space-y-1">
-          <button
-            onClick={() => {
-              navigator.clipboard?.writeText(String(p.uid))
-              setMsg('UID copied')
-            }}
-            className="inline-flex cursor-pointer items-center gap-1 font-mono text-xs text-[#737373] hover:text-[#0095f6] dark:text-[#a8a8a8]"
-          >
-            @{p.uid}
-            <Copy className="h-3 w-3" />
-          </button>
-          <h2 className="text-xl font-bold text-black dark:text-white">{p.name}</h2>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5 text-xs">
+          <div className="relative z-10 space-y-5">
+            {/* User Header Row */}
             <button
-              disabled={!own}
-              onClick={() => setBadges(!badges)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 font-semibold text-amber-700 disabled:cursor-default dark:text-amber-300"
+              onClick={() => setDetailMode(true)}
+              className="flex w-full cursor-pointer items-center gap-3.5 text-left transition-transform active:scale-[0.99]"
             >
-              <Crown className="h-3 w-3" />
-              {p.badge} · Lv.{p.level}
+              <div className="relative h-20 w-20 shrink-0 overflow-visible">
+                <img
+                  src={p.avatar || '/logo.png'}
+                  alt={p.name}
+                  className="h-20 w-20 rounded-full border-[3px] border-white object-cover shadow-md"
+                />
+                <Frame badge={frameBadge} scale="scale-[1.7]" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <h2 className="truncate font-display text-xl font-bold text-[#2b1f3d]">
+                  {p.name}
+                </h2>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#6e6082]">
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={e => {
+                      e.stopPropagation()
+                      navigator.clipboard?.writeText(String(p.uid))
+                      setMsg('ID copied!')
+                    }}
+                    className="inline-flex items-center gap-1 font-mono tabular-nums hover:text-[#ec4899]"
+                  >
+                    ID: {p.uid}
+                    <Copy className="h-3 w-3" />
+                  </span>
+                  {flag && <span>{flag}</span>}
+                </div>
+                <div className="flex items-center gap-2">
+                  <LevelBadge level={p.level || 1} size="xs" />
+                  <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-bold text-[#7c3aed] shadow-sm">
+                    {p.badge}
+                  </span>
+                </div>
+              </div>
+              <ChevronRight className="h-6 w-6 shrink-0 text-[#6e6082]" />
             </button>
-            {p.room_level > 0 && (
-              <span className="text-[#737373] dark:text-[#a8a8a8]">Room Lv.{p.room_level}</span>
-            )}
+
+            {/* 3-Column Stats (Following | Followers | Posts) */}
+            <div className="grid grid-cols-3 gap-2 text-center">
+              {[
+                ['Following', p.following],
+                ['Followers', p.followers],
+                ['Posts', p.posts],
+              ].map(([label, val]) => (
+                <button
+                  key={label}
+                  onClick={() => setDetailMode(true)}
+                  className="cursor-pointer rounded-2xl py-1 transition-colors hover:bg-white/40"
+                >
+                  <p className="font-display text-xl font-bold text-[#2b1f3d] tabular-nums">
+                    {val}
+                  </p>
+                  <p className="text-xs font-semibold text-[#6e6082]">{label}</p>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        {badges && (
-          <div className="flex flex-wrap justify-center gap-2 rounded-xl border border-[#dbdbdb] bg-[#fafafa] p-3 text-left dark:border-[#262626] dark:bg-[#1a1a1a] anim-fade-in">
-            {[...BADGES.filter(([l]) => p.level >= l).map(b => b[1]), 'Partner'].map(b => (
+        {/* 4-Column Game-World Menu Grid Card */}
+        <div className="px-3.5 space-y-3">
+          {msg && <p role="status" className="ms-status text-center">{msg}</p>}
+
+          <div className="ms-glass grid grid-cols-4 gap-x-2 gap-y-5 px-3 py-5 text-center">
+            {menuItems.map(({ label, Comp, tag, onClick }) => (
               <button
-                key={b}
-                className="btn-sm"
-                onClick={() => run(db.rpc('equip_badge', { p: b }))}
+                key={label}
+                onClick={onClick}
+                className="group relative flex cursor-pointer flex-col items-center gap-1.5 transition-transform active:scale-90"
               >
-                <Award className="h-3.5 w-3.5 text-amber-500" />
-                {b}
+                {tag && (
+                  <span className="absolute -top-1 right-1 z-10 rounded-full bg-gradient-to-r from-[#f472b6] to-[#ec4899] px-1.5 py-[1px] text-[9px] font-bold text-white shadow">
+                    {tag}
+                  </span>
+                )}
+                <div className="transition-transform group-hover:scale-105">
+                  <Comp className="h-11 w-11" />
+                </div>
+                <span className="max-w-[76px] text-[11px] font-semibold leading-tight text-[#3f2c5c]">
+                  {label}
+                </span>
               </button>
             ))}
           </div>
-        )}
 
-        {/* 3-Column Stats (Posts / Followers / Following) */}
-        <div className="grid grid-cols-3 gap-2 border-y border-[#efefef] py-3 dark:border-[#262626]">
-          <div>
-            <p className="text-lg font-bold text-black tabular-nums dark:text-white">{p.posts}</p>
-            <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">Posts</p>
-          </div>
-          {['followers', 'following'].map(k => (
-            <button
-              key={k}
-              disabled={!p.mutual}
-              className="cursor-pointer disabled:cursor-default"
-              onClick={async () =>
-                setList(
-                  (await db.rpc('follow_list', { p_id: id, p_following: k === 'following' })).data
-                )
-              }
-            >
-              <p className="text-lg font-bold text-black tabular-nums dark:text-white">{p[k]}</p>
-              <p className="text-xs capitalize text-[#737373] dark:text-[#a8a8a8]">{k}</p>
-            </button>
-          ))}
-        </div>
-
-        {list?.length > 0 && (
-          <div className="space-y-1 rounded-xl border border-[#dbdbdb] bg-[#fafafa] p-3 text-left dark:border-[#262626] dark:bg-[#1a1a1a]">
-            {list.map(u => (
-              <p key={u.id} className="text-sm text-black dark:text-white">
-                {u.name}
-              </p>
-            ))}
-          </div>
-        )}
-
-        {/* Primary Action Buttons */}
-        {own ? (
-          <div className="space-y-2">
-            <button className="btn-ghost w-full" onClick={() => setEdit(true)}>
-              Edit Profile
-            </button>
-            <div className="grid grid-cols-2 gap-2">
+          {/* Settings Quick Drawer */}
+          {settingsOpen && (
+            <div className="ms-glass space-y-2.5 p-4 anim-fade-up">
+              <p className="font-display text-sm font-bold text-[#2b1f3d]">Settings & Account</p>
+              <div className="grid grid-cols-2 gap-2">
+                <button className="btn-sm min-h-[40px]" onClick={() => setEdit(true)}>
+                  <Pencil className="h-3.5 w-3.5 text-[#ec4899]" />
+                  Edit Profile
+                </button>
+                {toggleThemeFx && (
+                  <button className="btn-sm min-h-[40px]" onClick={toggleThemeFx}>
+                    <Sparkles className="h-3.5 w-3.5 text-[#ec4899]" />
+                    Room FX: {themeFx ? 'ON' : 'OFF'}
+                  </button>
+                )}
+              </div>
+              {openBell && (
+                <button className="btn-ghost w-full" onClick={openBell}>
+                  Notifications & Invites
+                </button>
+              )}
               <button
-                className="btn-sm min-h-[40px]"
-                onClick={() => {
-                  navigator.clipboard?.writeText(`${location.origin}/?ref=${p.uid}`)
-                  setMsg('Invite link copied')
-                }}
-              >
-                <Copy className="h-3.5 w-3.5" />
-                Copy Invite
-              </button>
-              <button
-                className="btn-danger min-h-[40px] py-1.5 text-xs"
+                className="btn-danger w-full"
                 onClick={() => db.auth.signOut()}
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-4 w-4" />
                 Sign Out
               </button>
             </div>
-          </div>
-        ) : (
-          <div className="space-y-2.5 text-left">
-            <div className="flex flex-wrap justify-center gap-2">
-              <button
-                className={p.follow == null ? 'btn-gold-sm' : 'btn-sm'}
-                disabled={p.follow != null}
-                onClick={() => run(db.from('follows').insert({ followee: id }))}
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                {p.follow == null ? 'Follow' : p.follow ? 'Following' : 'Requested'}
-              </button>
-              {!p.locked && chat && (
-                <button className="btn-sm" onClick={() => chat(p)}>
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  Message
-                </button>
-              )}
-              <button className="btn-sm" onClick={() => setReportOpen(v => !v)}>
-                <Flag className="h-3.5 w-3.5" />
-                Report
-              </button>
-              <button className="btn-sm" onClick={() => setBlockConfirm(v => !v)}>
-                <Ban className="h-3.5 w-3.5" />
-                Block
-              </button>
-              <button
-                className="btn-sm"
-                onClick={() => run(db.from('blocks').delete().eq('blocked', id))}
-              >
-                <ShieldOff className="h-3.5 w-3.5" />
-                Unblock
-              </button>
-            </div>
-            {reportOpen && (
-              <div className="flex gap-2">
-                <input
-                  className="field"
-                  placeholder="What happened?"
-                  value={reportText}
-                  onChange={e => setReportText(e.target.value)}
-                />
-                <button
-                  className="btn-gold-sm min-h-[44px] shrink-0 px-4"
-                  disabled={!reportText.trim()}
-                  onClick={async () => {
-                    await run(db.from('reports').insert({ target: id, reason: reportText.trim() }))
-                    setReportText('')
-                    setReportOpen(false)
-                  }}
-                >
-                  Send
-                </button>
-              </div>
-            )}
-            {blockConfirm && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-700 dark:text-rose-200">
-                <span>Block this user?</span>
-                <div className="flex gap-2">
-                  <button
-                    className="btn-danger min-h-[34px] px-3 py-1 text-xs"
-                    onClick={async () => {
-                      await run(db.from('blocks').insert({ blocked: id }))
-                      setBlockConfirm(false)
-                    }}
-                  >
-                    Confirm
-                  </button>
-                  <button className="btn-sm" onClick={() => setBlockConfirm(false)}>
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
+      </div>
+    )
+  }
 
-        {/* Bio & Location */}
-        {p.locked ? (
-          <div className="flex items-center justify-center gap-2 rounded-xl border border-[#dbdbdb] bg-[#fafafa] p-3 text-sm text-[#737373] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-[#a8a8a8]">
-            <Lock className="h-4 w-4" />
-            This account is private
+  /* PROFILE SHOWCASE DETAIL VIEW (Exact Screenshots 10-10-45-208 & 10-10-37-788!) */
+  return (
+    <div className="space-y-4 pb-6 anim-fade-up">
+      {/* Pastel Cloud Banner Header with Back & Edit Pill */}
+      <div className="relative h-44 w-full overflow-hidden rounded-b-[30px]">
+        <img
+          src={p.banner || GAME_ASSETS.pastelCloudBg}
+          alt="Profile banner"
+          className="h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-white/40" />
+        <div className="absolute inset-x-3 top-3 flex items-center justify-between">
+          {(close || (own && isHub)) ? (
+            <button
+              aria-label="Back"
+              onClick={() => (close ? close() : setDetailMode(false))}
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/85 text-[#2b1f3d] shadow backdrop-blur-sm active:scale-95"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+          ) : (
+            <span />
+          )}
+          {own && (
+            <button
+              onClick={() => setEdit(true)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/90 px-4 py-1.5 font-display text-sm font-bold text-[#2b1f3d] shadow backdrop-blur-sm active:scale-95"
+            >
+              <Pencil className="h-3.5 w-3.5 text-[#ec4899]" />
+              Edit
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Main White Curved Showcase Sheet */}
+      <div className="-mt-12 space-y-5 px-3.5">
+        <div className="ms-glass space-y-4 p-5 pt-3 overflow-visible">
+          <div className="relative -mt-12 h-24 w-24 overflow-visible">
+            <img
+              src={p.avatar || '/logo.png'}
+              alt={p.name}
+              className="relative z-0 h-24 w-24 rounded-full border-4 border-white object-cover shadow-lg"
+            />
+            <Frame badge={frameBadge} scale="scale-[1.7]" />
           </div>
-        ) : (
-          <div className="space-y-1.5 text-left text-sm">
+
+          <div className="space-y-1.5">
+            <h2 className="font-display text-2xl font-bold text-[#2b1f3d]">{p.name}</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                disabled={!own}
+                onClick={() => setBadges(!badges)}
+                className="cursor-pointer disabled:cursor-default"
+              >
+                <LevelBadge level={p.level || 1} size="sm" />
+              </button>
+              <span className="rounded-full bg-[#dcfce7] px-2.5 py-0.5 text-[11px] font-bold text-[#15803d]">
+                {p.badge}
+              </span>
+              {p.room_level > 0 && (
+                <span className="rounded-full bg-[#fce7f3] px-2.5 py-0.5 text-[11px] font-bold text-[#be185d]">
+                  Room Lv.{p.room_level}
+                </span>
+              )}
+            </div>
+            <button
+              onClick={() => {
+                navigator.clipboard?.writeText(String(p.uid))
+                setMsg('ID copied!')
+              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-xs font-semibold text-[#6e6082] hover:text-[#ec4899]"
+            >
+              ID: {p.uid}
+              <Copy className="h-3.5 w-3.5" />
+              {flag && <span className="ml-1">{flag}</span>}
+            </button>
             {p.bio && (
-              <p className="whitespace-pre-wrap leading-relaxed text-black dark:text-white">
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-[#3f2c5c]">
                 {p.bio}
-              </p>
-            )}
-            {(flag || p.state) && (
-              <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
-                {flag} {p.state}
               </p>
             )}
             {p.link && p.link.startsWith('https://') && (
               <a
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0095f6] hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#ec4899] hover:underline"
                 href={p.link}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -380,141 +432,294 @@ export default function Profile({
               </a>
             )}
           </div>
-        )}
 
-        {/* Equipped Entrance & Frame Video Preview */}
-        {!p.locked && (entryBadge || frameBadge) && (
-          <div className="flex flex-wrap gap-4 border-t border-[#efefef] pt-4 text-left dark:border-[#262626]">
-            {entryBadge && (
-              <ShowcaseTile title="Entrance" videoKey={`entry_${entryBadge}`} badge={entryBadge} />
-            )}
-            {frameBadge && (
-              <ShowcaseTile title="Frame" videoKey={`frame_${frameBadge}`} badge={frameBadge} />
+          {badges && (
+            <div className="flex flex-wrap gap-2 rounded-2xl border border-[#efe5fa] bg-[#faf7ff] p-3 anim-fade-in">
+              {[...BADGES.filter(([l]) => p.level >= l).map(b => b[1]), 'Partner'].map(b => (
+                <button
+                  key={b}
+                  className="btn-sm"
+                  onClick={() => run(db.rpc('equip_badge', { p: b }))}
+                >
+                  <Award className="h-3.5 w-3.5 text-amber-500" />
+                  {b}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Inline Stats Row */}
+          <div className="flex items-center gap-5 border-t border-[#f2e8fc] pt-3 text-sm">
+            {['following', 'followers'].map(k => (
+              <button
+                key={k}
+                disabled={!p.mutual}
+                className="cursor-pointer disabled:cursor-default"
+                onClick={async () =>
+                  setList(
+                    (await db.rpc('follow_list', { p_id: id, p_following: k === 'following' })).data
+                  )
+                }
+              >
+                <span className="text-[#6e6082] capitalize">{k} </span>
+                <span className="font-display font-bold text-[#2b1f3d] tabular-nums">{p[k]}</span>
+              </button>
+            ))}
+            <span>
+              <span className="text-[#6e6082]">Posts </span>
+              <span className="font-display font-bold text-[#2b1f3d] tabular-nums">{p.posts}</span>
+            </span>
+          </div>
+
+          {list?.length > 0 && (
+            <div className="space-y-1 rounded-2xl border border-[#efe5fa] bg-[#faf7ff] p-3">
+              {list.map(u => (
+                <p key={u.id} className="text-sm font-medium text-[#2b1f3d]">
+                  {u.name}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {/* Pastel CP / Relationship Card matching Screenshot! */}
+          <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#fbcfe8] via-[#fce7f3] to-[#ccfbf1] p-4">
+            <span className="absolute left-1/2 top-0 -translate-x-1/2 rounded-b-xl bg-white px-3 py-0.5 font-display text-[11px] font-bold text-[#db2777] shadow-sm">
+              CP
+            </span>
+            <div className="mt-2 flex items-center justify-around">
+              <img
+                src={p.avatar || '/logo.png'}
+                alt={p.name}
+                className="h-14 w-14 rounded-full border-2 border-white object-cover shadow"
+              />
+              <Heart className="h-11 w-11 fill-[#f9a8d4] text-[#f472b6] drop-shadow" />
+              <button
+                onClick={() => {
+                  navigator.clipboard?.writeText(`${location.origin}/?ref=${p.uid}`)
+                  setMsg('Invite link copied!')
+                }}
+                className="flex h-14 w-14 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-white/90 text-[#6e6082] shadow transition-transform active:scale-90"
+              >
+                <Plus className="h-6 w-6" />
+              </button>
+            </div>
+          </div>
+
+          {/* Entrance & Frames Video Showcase */}
+          {!p.locked && (entryBadge || frameBadge) && (
+            <div className="flex flex-wrap gap-5 pt-1">
+              {entryBadge && (
+                <ShowcaseTile title="Entrance" videoKey={`entry_${entryBadge}`} badge={entryBadge} />
+              )}
+              {frameBadge && (
+                <ShowcaseTile title="Frames" videoKey={`frame_${frameBadge}`} badge={frameBadge} />
+              )}
+            </div>
+          )}
+
+          {/* Medals Section (matching Screenshot gift-box empty state!) */}
+          <div className="space-y-2 border-t border-[#f2e8fc] pt-4">
+            <p className="font-display text-sm font-bold text-[#2b1f3d]">Medals</p>
+            {p.badge && p.badge !== 'Bronze' ? (
+              <div className="inline-flex items-center gap-2 rounded-2xl bg-[#fdf2f8] px-3.5 py-2">
+                <Award className="h-5 w-5 text-amber-500" />
+                <span className="font-display text-sm font-bold text-[#2b1f3d]">{p.badge}</span>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center gap-1 py-4 text-center">
+                <Sparkles className="h-8 w-8 text-[#f472b6]" />
+                <p className="text-xs font-semibold text-[#8c7ba3]">Nothing here yet</p>
+              </div>
             )}
           </div>
-        )}
 
-        {/* Clean Appearance Settings (Dark/Light Mode + Theme Video FX) */}
-        {own && toggleTheme && (
-          <div className="grid grid-cols-2 gap-2 border-t border-[#efefef] pt-4 dark:border-[#262626]">
-            <button className="btn-sm min-h-[40px]" onClick={toggleTheme}>
-              {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-              {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
-            </button>
-            {toggleThemeFx && (
-              <button className="btn-sm min-h-[40px]" onClick={toggleThemeFx}>
-                <Sparkles className="h-3.5 w-3.5 text-[#0095f6]" />
-                {themeFx ? 'Theme FX: ON' : 'Theme FX: OFF'}
-              </button>
-            )}
+          {/* Other-User Actions (Follow / Message / Report / Block / Unblock) */}
+          {!own && (
+            <div className="space-y-2.5 border-t border-[#f2e8fc] pt-3">
+              <div className="flex flex-wrap gap-2">
+                <button
+                  className={p.follow == null ? 'btn-gold-sm' : 'btn-sm'}
+                  disabled={p.follow != null}
+                  onClick={() => run(db.from('follows').insert({ followee: id }))}
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  {p.follow == null ? 'Follow' : p.follow ? 'Following' : 'Requested'}
+                </button>
+                {!p.locked && chat && (
+                  <button className="btn-mint-sm" onClick={() => chat(p)}>
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    Message
+                  </button>
+                )}
+                <button className="btn-sm" onClick={() => setReportOpen(v => !v)}>
+                  <Flag className="h-3.5 w-3.5" />
+                  Report
+                </button>
+                <button className="btn-sm" onClick={() => setBlockConfirm(v => !v)}>
+                  <Ban className="h-3.5 w-3.5" />
+                  Block
+                </button>
+                <button
+                  className="btn-sm"
+                  onClick={() => run(db.from('blocks').delete().eq('blocked', id))}
+                >
+                  <ShieldOff className="h-3.5 w-3.5" />
+                  Unblock
+                </button>
+              </div>
+              {reportOpen && (
+                <div className="flex gap-2">
+                  <input
+                    className="field"
+                    placeholder="What happened?"
+                    value={reportText}
+                    onChange={e => setReportText(e.target.value)}
+                  />
+                  <button
+                    className="btn-gold-sm min-h-[44px] shrink-0 px-4"
+                    disabled={!reportText.trim()}
+                    onClick={async () => {
+                      await run(db.from('reports').insert({ target: id, reason: reportText.trim() }))
+                      setReportText('')
+                      setReportOpen(false)
+                    }}
+                  >
+                    Send
+                  </button>
+                </div>
+              )}
+              {blockConfirm && (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-700">
+                  <span>Block this user?</span>
+                  <div className="flex gap-2">
+                    <button
+                      className="btn-danger min-h-[34px] px-3 py-1 text-xs"
+                      onClick={async () => {
+                        await run(db.from('blocks').insert({ blocked: id }))
+                        setBlockConfirm(false)
+                      }}
+                    >
+                      Confirm
+                    </button>
+                    <button className="btn-sm" onClick={() => setBlockConfirm(false)}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {p.locked && (
+            <div className="flex items-center justify-center gap-2 rounded-2xl bg-[#faf5ff] p-3 text-sm font-medium text-[#6e6082]">
+              <Lock className="h-4 w-4 text-[#ec4899]" />
+              This account is private
+            </div>
+          )}
+        </div>
+
+        <p role="alert" className={msg.includes('copied') ? 'ms-status' : 'ms-alert'}>
+          {msg}
+        </p>
+
+        {/* Posts Grid */}
+        {posts.length === 0 && !p.locked && (
+          <div className="ms-empty">
+            <div className="ms-empty-icon">
+              <ImagePlus className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="font-display text-base font-bold text-[#2b1f3d]">No posts yet</p>
+              <p className="mt-0.5 text-xs text-[#6e6082]">
+                {own ? 'Share your first moment from Moments' : 'No photos shared yet'}
+              </p>
+            </div>
+          </div>
+        )}
+        {posts.length > 0 && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {posts.map(x => {
+              const liked = x.likes?.some(l => l.user_id === me.id)
+              return (
+                <article key={x.id} className="ms-glass overflow-hidden">
+                  <img
+                    src={x.image}
+                    alt={x.caption || 'Post'}
+                    loading="lazy"
+                    className="aspect-square w-full object-cover"
+                  />
+                  <div className="space-y-2 p-3.5">
+                    {x.caption && <p className="text-sm text-[#2b1f3d]">{x.caption}</p>}
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
+                      <button
+                        className={`inline-flex cursor-pointer items-center gap-1 transition-transform active:scale-90 ${
+                          liked ? 'text-rose-500' : 'text-[#6e6082] hover:text-[#2b1f3d]'
+                        }`}
+                        onClick={() =>
+                          run(
+                            liked
+                              ? db.from('likes').delete().match({ post_id: x.id, user_id: me.id })
+                              : db.from('likes').insert({ post_id: x.id })
+                          )
+                        }
+                      >
+                        <Heart className={`h-4 w-4 ${liked ? 'fill-current' : ''}`} />
+                        <span className="tabular-nums">{x.likes?.length || 0}</span>
+                      </button>
+                      <button
+                        className="cursor-pointer text-[#6e6082] hover:text-[#2b1f3d]"
+                        onClick={() => setCommentPostId(commentPostId === x.id ? undefined : x.id)}
+                      >
+                        Comment
+                      </button>
+                      {!own && (
+                        <button
+                          className="ml-auto cursor-pointer text-[#8c7ba3] hover:text-rose-500"
+                          onClick={() => run(db.from('reports').insert({ target: id, reason: `Post ${x.id}` }))}
+                        >
+                          Report
+                        </button>
+                      )}
+                    </div>
+                    {commentPostId === x.id && (
+                      <div className="flex gap-1.5">
+                        <input
+                          className="field min-h-[38px] py-1.5 text-xs"
+                          placeholder="Write a comment..."
+                          maxLength={300}
+                          value={commentText}
+                          onChange={e => setCommentText(e.target.value)}
+                        />
+                        <button
+                          className="btn-gold-sm shrink-0"
+                          disabled={!commentText.trim()}
+                          onClick={async () => {
+                            await run(db.from('comments').insert({ post_id: x.id, text: commentText.trim() }))
+                            setCommentText('')
+                            setCommentPostId(undefined)
+                          }}
+                        >
+                          Post
+                        </button>
+                      </div>
+                    )}
+                    {x.comments?.length > 0 && (
+                      <div className="space-y-1 border-t border-[#f2e8fc] pt-2">
+                        {x.comments.map(c => (
+                          <p key={c.id} className="text-xs text-[#2b1f3d]">
+                            <span className="mr-1 font-bold">{c.c?.name || 'User'}</span>
+                            <span className="text-[#6e6082]">{c.text}</span>
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              )
+            })}
           </div>
         )}
       </div>
-
-      <p
-        role="alert"
-        className={msg === 'Invite link copied' || msg === 'UID copied' ? 'ms-status' : 'ms-alert'}
-      >
-        {msg}
-      </p>
-
-      {/* Posts Grid */}
-      {posts.length === 0 && !p.locked && (
-        <div className="ms-empty">
-          <div className="ms-empty-icon">
-            <ImagePlus className="h-6 w-6" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-black dark:text-white">No posts yet</p>
-            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#a8a8a8]">
-              {own ? 'Tap + below to share your first post' : 'No photos shared yet'}
-            </p>
-          </div>
-        </div>
-      )}
-      {posts.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {posts.map(x => {
-            const liked = x.likes?.some(l => l.user_id === me.id)
-            return (
-              <article key={x.id} className="ms-glass overflow-hidden">
-                <img
-                  src={x.image}
-                  alt={x.caption || 'Post'}
-                  loading="lazy"
-                  className="aspect-square w-full object-cover"
-                />
-                <div className="space-y-2 p-3.5">
-                  {x.caption && <p className="text-sm text-black dark:text-white">{x.caption}</p>}
-                  <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
-                    <button
-                      className={`inline-flex cursor-pointer items-center gap-1 transition-transform active:scale-90 ${
-                        liked ? 'text-rose-500' : 'text-[#737373] hover:text-black dark:text-[#a8a8a8] dark:hover:text-white'
-                      }`}
-                      onClick={() =>
-                        run(
-                          liked
-                            ? db.from('likes').delete().match({ post_id: x.id, user_id: me.id })
-                            : db.from('likes').insert({ post_id: x.id })
-                        )
-                      }
-                    >
-                      <Heart className={`h-4 w-4 ${liked ? 'fill-current' : ''}`} />
-                      <span className="tabular-nums">{x.likes?.length || 0}</span>
-                    </button>
-                    <button
-                      className="cursor-pointer text-[#737373] hover:text-black dark:text-[#a8a8a8] dark:hover:text-white"
-                      onClick={() => setCommentPostId(commentPostId === x.id ? undefined : x.id)}
-                    >
-                      Comment
-                    </button>
-                    {!own && (
-                      <button
-                        className="ml-auto cursor-pointer text-[#737373] hover:text-rose-500 dark:text-[#a8a8a8]"
-                        onClick={() => run(db.from('reports').insert({ target: id, reason: `Post ${x.id}` }))}
-                      >
-                        Report
-                      </button>
-                    )}
-                  </div>
-                  {commentPostId === x.id && (
-                    <div className="flex gap-1.5">
-                      <input
-                        className="field min-h-[38px] py-1.5 text-xs"
-                        placeholder="Write a comment..."
-                        maxLength={300}
-                        value={commentText}
-                        onChange={e => setCommentText(e.target.value)}
-                      />
-                      <button
-                        className="btn-gold-sm shrink-0"
-                        disabled={!commentText.trim()}
-                        onClick={async () => {
-                          await run(db.from('comments').insert({ post_id: x.id, text: commentText.trim() }))
-                          setCommentText('')
-                          setCommentPostId(undefined)
-                        }}
-                      >
-                        Post
-                      </button>
-                    </div>
-                  )}
-                  {x.comments?.length > 0 && (
-                    <div className="space-y-1 border-t border-[#efefef] pt-2 dark:border-[#262626]">
-                      {x.comments.map(c => (
-                        <p key={c.id} className="text-xs text-black dark:text-white">
-                          <span className="mr-1 font-semibold">{c.c?.name || 'User'}</span>
-                          <span className="text-[#737373] dark:text-[#a8a8a8]">{c.text}</span>
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </article>
-            )
-          })}
-        </div>
-      )}
     </div>
   )
 }
@@ -577,24 +782,24 @@ function Edit({ me, close }) {
 
   return (
     <div className="ms-glass space-y-4 p-5 anim-fade-up">
-      <div className="flex items-center justify-between border-b border-[#dbdbdb] pb-3 dark:border-[#262626]">
-        <h2 className="text-base font-semibold text-black dark:text-white">Edit Profile</h2>
+      <div className="flex items-center justify-between border-b border-[#f0e6fb] pb-3">
+        <h2 className="font-display text-lg font-bold text-[#2b1f3d]">Edit Profile</h2>
         <button className="btn-sm" onClick={close}>
           Cancel
         </button>
       </div>
       <label className="group mx-auto flex w-fit cursor-pointer flex-col items-center gap-2 py-1">
-        <span className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-[#dbdbdb] bg-[#efefef] dark:border-[#262626] dark:bg-[#1a1a1a]">
+        <span className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-[#fce7f3] bg-[#faf5ff] shadow">
           <img
             src={f.avatar_url || '/logo.png'}
             alt="Profile avatar"
             className="h-full w-full object-cover"
           />
-          <span className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#0095f6] text-white shadow">
+          <span className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#ec4899] text-white shadow">
             <Camera className="h-3.5 w-3.5" />
           </span>
         </span>
-        <span className="text-xs font-semibold text-[#0095f6]">Change profile photo</span>
+        <span className="text-xs font-bold text-[#ec4899]">Change profile photo</span>
         <input type="file" accept="image/*" className="sr-only" onChange={pic('avatar_url')} />
       </label>
       <input {...bind('name')} aria-label="Name" placeholder="Display name" />
@@ -632,27 +837,27 @@ function Edit({ me, close }) {
           ))}
         </select>
       </div>
-      <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#dbdbdb] bg-[#fafafa] px-4 py-3 text-sm text-black dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white">
-        <span className="flex items-center gap-2 font-medium">
-          <Lock className="h-4 w-4 text-[#0095f6]" />
+      <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-[#e6d8f7] bg-[#faf5ff] px-4 py-3 text-sm text-[#2b1f3d]">
+        <span className="flex items-center gap-2 font-semibold">
+          <Lock className="h-4 w-4 text-[#ec4899]" />
           Private account
         </span>
         <input
           type="checkbox"
           checked={f.is_private}
           onChange={e => set({ ...f, is_private: e.target.checked })}
-          className="h-4 w-4 accent-[#0095f6]"
+          className="h-4 w-4 accent-[#ec4899]"
         />
       </label>
       {isVip ? (
         <div className="space-y-3">
           <label className="ms-upload-zone">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0095f6]/12 text-[#0095f6]">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#fce7f3] text-[#db2777]">
               <ImagePlus className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-black dark:text-white">VIP Profile Banner</p>
-              <p className="truncate text-xs text-[#737373] dark:text-[#a8a8a8]">
+              <p className="text-sm font-bold text-[#2b1f3d]">VIP Profile Banner</p>
+              <p className="truncate text-xs text-[#6e6082]">
                 {f.banner_url ? 'Tap to replace banner image' : 'Tap to upload a wide cover photo'}
               </p>
             </div>
@@ -661,8 +866,8 @@ function Edit({ me, close }) {
           <input {...bind('link')} placeholder="https://your-link" />
         </div>
       ) : (
-        <div className="flex items-center gap-2.5 rounded-xl border border-[#dbdbdb] bg-[#fafafa] px-4 py-3 text-xs text-[#737373] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-[#a8a8a8]">
-          <Lock className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2.5 rounded-2xl border border-[#efe5fa] bg-[#faf5ff] px-4 py-3 text-xs font-medium text-[#6e6082]">
+          <Lock className="h-4 w-4 shrink-0 text-[#ec4899]" />
           <span>Banner and custom link unlock with active VIP</span>
         </div>
       )}

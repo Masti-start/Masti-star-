@@ -1,22 +1,40 @@
 import React, { useEffect, useState } from 'react'
 import {
-  ChevronRight,
+  Crown,
   Eye,
+  Globe,
   KeyRound,
   Lock,
   Mic,
   Plus,
   Search,
+  Sparkles,
   Users,
   X,
 } from 'lucide-react'
+import { Country } from 'country-state-city'
 import { db } from './supabase'
+import { GAME_ASSETS } from './gameAssets'
+import { DailyCal3D, RankMedallion } from './GameIcons'
 import Room from './Room'
 
-export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChange }) {
+export default function Rooms({
+  me,
+  jump,
+  createOpen,
+  setCreateOpen,
+  searchOpen,
+  setSearchOpen,
+  onRoomChange,
+  onOpenLeaderboard,
+  onOpenGames,
+  onOpenVip,
+  onOpenDaily,
+  themeFx,
+}) {
   const [rooms, setRooms] = useState([])
   const [loading, setLoading] = useState(true)
-  const [showAll, setShowAll] = useState(false)
+  const [countryFilter, setCountryFilter] = useState('ALL')
   const [q, setQ] = useState('')
   const [found, setFound] = useState()
   const [pass, setPass] = useState('')
@@ -36,7 +54,7 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
     try {
       let res = await db
         .from('rooms')
-        .select('*, host:profiles!rooms_owner_fkey(name,avatar_url,equipped_frame), room_members(count)')
+        .select('*, host:profiles!rooms_owner_fkey(name,avatar_url,equipped_frame,country), room_members(count)')
         .order('level', { ascending: false })
         .order('id', { ascending: false })
         .limit(40)
@@ -44,7 +62,7 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
       if (res.error) {
         res = await db
           .from('rooms')
-          .select('*, host:profiles!rooms_owner_fkey(name,avatar_url)')
+          .select('*, host:profiles!rooms_owner_fkey(name,avatar_url,country)')
           .order('level', { ascending: false })
           .order('id', { ascending: false })
           .limit(40)
@@ -72,6 +90,7 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
     if (jump) {
       setOpen(undefined)
       setQ(String(jump.id))
+      setSearchOpen?.(true)
       search(jump.id)
     }
   }, [jump])
@@ -81,7 +100,7 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
     setMsg('')
     const { data, error } = await db
       .from('rooms')
-      .select('*, host:profiles!rooms_owner_fkey(name,avatar_url)')
+      .select('*, host:profiles!rooms_owner_fkey(name,avatar_url,country)')
       .eq('id', rid)
       .maybeSingle()
     if (error) return setMsg(error.message)
@@ -134,6 +153,7 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
     return (
       <Room
         me={me}
+        themeFx={themeFx}
         {...open}
         exit={() => {
           setOpen(undefined)
@@ -143,31 +163,35 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
     )
   }
 
-  const visibleRooms = showAll ? rooms : rooms.slice(0, 8)
-  const tileGrads = [
-    'from-fuchsia-500 to-purple-600',
-    'from-sky-500 to-indigo-600',
-    'from-amber-400 to-orange-500',
-    'from-emerald-500 to-teal-600',
-    'from-rose-500 to-pink-600',
+  const availableCodes = [...new Set(rooms.map(r => r.host?.country).filter(Boolean))]
+  const filterCountries = [
+    { code: 'ALL', label: 'All', flag: '🌐' },
+    ...['IN', 'BD', 'PK', 'NP', ...availableCodes.filter(c => !['IN', 'BD', 'PK', 'NP'].includes(c))].map(code => {
+      const c = Country.getCountryByCode(code)
+      return { code, label: c?.name || code, flag: c?.flag || '🏳️' }
+    }),
   ]
 
+  const displayedRooms =
+    countryFilter === 'ALL'
+      ? rooms
+      : rooms.filter(r => (r.host?.country || '').toUpperCase() === countryFilter)
+
   return (
-    <section className="space-y-5 anim-fade-in">
-      {/* Join Room Section (exact spec: Search input + Create Room row) */}
-      <div className="space-y-2.5">
-        <h2 className="text-base font-semibold text-black dark:text-white">Join Room</h2>
+    <section className="relative space-y-4 anim-fade-in">
+      {/* Collapsible Search by Room ID Bar */}
+      {searchOpen && (
         <form
           onSubmit={e => {
             e.preventDefault()
-            if (q.length >= 5) search()
+            if (q.length >= 4) search()
           }}
-          className="flex items-center gap-2"
+          className="ms-glass flex items-center gap-2 p-2.5 anim-scale-in"
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373] dark:text-[#a8a8a8]" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#ec4899]" />
             <input
-              className="field pl-10 font-mono tabular-nums"
+              className="field rounded-full bg-[#faf5ff] pl-10 font-mono tabular-nums"
               inputMode="numeric"
               placeholder="Enter Room ID (5–7 digits)"
               value={q}
@@ -177,26 +201,22 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
               }}
             />
           </div>
-          {q.length >= 5 && (
-            <button type="submit" className="btn-gold-sm min-h-[44px] shrink-0 px-4">
-              Go
-            </button>
-          )}
+          <button type="submit" className="btn-gold-sm min-h-[42px] shrink-0 px-4">
+            Join
+          </button>
+          <button
+            type="button"
+            aria-label="Close search"
+            onClick={() => {
+              setSearchOpen?.(false)
+              setFound(undefined)
+            }}
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </form>
-
-        <button
-          onClick={() => setCreateOpen?.(true)}
-          className="ms-card-interactive flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left"
-        >
-          <span className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#dbdbdb] text-black dark:border-[#363636] dark:text-white">
-              <Plus className="h-5 w-5" />
-            </span>
-            <span className="text-sm font-semibold text-black dark:text-white">Create Room</span>
-          </span>
-          <ChevronRight className="h-4 w-4 text-[#737373] dark:text-[#a8a8a8]" />
-        </button>
-      </div>
+      )}
 
       {/* Found Room Spotlight */}
       {found && (
@@ -205,23 +225,23 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
             <img
               src={found.host?.avatar_url || '/logo.png'}
               alt={found.name}
-              className="h-12 w-12 shrink-0 rounded-xl border border-[#dbdbdb] object-cover dark:border-[#262626]"
+              className="h-14 w-14 shrink-0 rounded-2xl border-2 border-[#f9a8d4] object-cover"
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <h3 className="truncate text-sm font-semibold text-black dark:text-white">
+                <h3 className="truncate font-display text-base font-bold text-[#2b1f3d]">
                   {found.name}
                 </h3>
-                {found.is_private && <Lock className="h-3.5 w-3.5 shrink-0 text-[#0095f6]" />}
+                {found.is_private && <Lock className="h-3.5 w-3.5 shrink-0 text-[#ec4899]" />}
               </div>
-              <p className="truncate font-mono text-xs text-[#737373] tabular-nums dark:text-[#a8a8a8]">
+              <p className="truncate font-mono text-xs text-[#6e6082] tabular-nums">
                 ID: {found.id} · {found.host?.name || 'Host'} · Lv.{found.level}
               </p>
             </div>
             <button
               aria-label="Clear search"
               onClick={() => setFound(undefined)}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#737373] hover:bg-[#f5f5f5] dark:text-[#a8a8a8] dark:hover:bg-[#262626]"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -238,7 +258,7 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
           <div className="grid grid-cols-2 gap-2">
             <button className="btn" onClick={() => enter(found.id, true, pass)}>
               <Mic className="h-4 w-4" />
-              Join
+              Join Room
             </button>
             <button className="btn-ghost" onClick={() => enter(found.id, false, pass)}>
               <Eye className="h-4 w-4" />
@@ -248,104 +268,239 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
         </div>
       )}
 
+      {/* Royal SVIP Upgrade Banner (matching Party BD screenshot!) */}
+      <button
+        onClick={onOpenVip}
+        className="relative flex w-full cursor-pointer items-center justify-between gap-3 overflow-hidden rounded-[22px] border-2 border-[#facc15]/80 bg-gradient-to-r from-[#0e1438] via-[#26124c] to-[#121640] px-4 py-3.5 text-left shadow-[0_12px_28px_-12px_rgba(38,18,76,0.75)] transition-transform active:scale-[0.99]"
+      >
+        <div className="pointer-events-none absolute -right-6 -top-8 h-28 w-28 rounded-full bg-amber-400/20 blur-2xl" />
+        <div className="relative z-10 min-w-0 space-y-0.5">
+          <p className="inline-flex items-center gap-1.5 font-display text-xs font-bold tracking-wide text-[#fde047]">
+            <Crown className="h-4 w-4" />
+            MASTI STAR · SVIP
+          </p>
+          <p className="font-display text-lg font-bold leading-tight text-white">
+            Upgrade Levels & Royal Perks
+          </p>
+          <p className="text-[11px] text-amber-100/80">
+            Exclusive frames, entry effects & daily coin bonuses
+          </p>
+        </div>
+        <div className="relative z-10 flex shrink-0 flex-col items-end gap-1.5">
+          <span className="rounded-full bg-gradient-to-b from-[#fef08a] via-[#f59e0b] to-[#d97706] px-3.5 py-1.5 font-display text-xs font-bold text-[#311600] shadow">
+            VIP
+          </span>
+        </div>
+      </button>
+
+      {/* 3 Ornate Game-World Portal Cards (Ranking, Room, Games) */}
+      <div className="grid grid-cols-3 gap-2.5">
+        {[
+          {
+            label: 'Ranking',
+            img: GAME_ASSETS.portalRanking,
+            tone: 'from-[#8f0e20] to-[#4b0812]',
+            onClick: onOpenLeaderboard,
+          },
+          {
+            label: 'Room',
+            img: GAME_ASSETS.portalRoom,
+            tone: 'from-[#10306d] to-[#0a1b3f]',
+            onClick: () => setCreateOpen?.(true),
+          },
+          {
+            label: 'Games',
+            img: GAME_ASSETS.portalGames,
+            tone: 'from-[#7a1655] to-[#40092d]',
+            onClick: onOpenGames,
+          },
+        ].map(({ label, img, tone, onClick }) => (
+          <button
+            key={label}
+            onClick={onClick}
+            className="group relative flex cursor-pointer flex-col items-center overflow-hidden rounded-[22px] border border-[#f0e6fb] bg-white p-1.5 pt-1 shadow-[0_10px_22px_-12px_rgba(90,48,140,0.3)] transition-transform active:scale-95"
+          >
+            <img
+              src={img}
+              alt={label}
+              className="aspect-square w-full object-contain mix-blend-multiply transition-transform duration-200 group-hover:scale-105"
+            />
+            <span
+              className={`-mt-2 w-full rounded-full bg-gradient-to-r ${tone} py-1 text-center font-display text-xs font-bold text-[#fde68a] shadow-sm`}
+            >
+              {label}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* Country Filter Pills (functional live filter!) */}
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+        {filterCountries.slice(0, 8).map(c => {
+          const active = countryFilter === c.code
+          return (
+            <button
+              key={c.code}
+              onClick={() => setCountryFilter(c.code)}
+              className={`flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-sm transition-all active:scale-95 ${
+                active
+                  ? 'border-[#f472b6] bg-gradient-to-r from-[#f472b6] to-[#ec4899] text-white'
+                  : 'border-[#efe5fa] bg-white text-[#3f2c5c] hover:border-[#f9a8d4]'
+              }`}
+            >
+              <span>{c.flag}</span>
+              <span>{c.label}</span>
+            </button>
+          )
+        })}
+      </div>
+
       {msg && !createOpen && !passModal && (
         <p role="alert" className="ms-alert">
           {msg}
         </p>
       )}
 
-      {/* Rooms for You List (exact Instagram spec!) */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-black dark:text-white">Rooms for You</h2>
-          <button
-            onClick={() => {
-              if (!showAll) setShowAll(true)
-              loadRooms()
-            }}
-            className="cursor-pointer text-xs font-semibold text-[#0095f6] hover:underline"
-          >
-            {showAll ? 'Refresh' : 'See All'}
-          </button>
+      {/* 2-Column Ornate Live Room Cards Grid (Exact Party BD Style!) */}
+      {loading && rooms.length === 0 ? (
+        <div className="grid grid-cols-2 gap-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="ms-skeleton aspect-square w-full rounded-[24px]" />
+          ))}
         </div>
+      ) : displayedRooms.length === 0 ? (
+        <div className="ms-empty">
+          <div className="ms-empty-icon">
+            <Mic className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="font-display text-base font-bold text-[#2b1f3d]">
+              {countryFilter === 'ALL' ? 'No live rooms right now' : 'No rooms for this region'}
+            </p>
+            <p className="mt-0.5 text-xs text-[#6e6082]">
+              Start your own party room or switch filter to All
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            <button className="btn-gold-sm" onClick={() => setCreateOpen?.(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Create Room
+            </button>
+            {countryFilter !== 'ALL' && (
+              <button className="btn-sm" onClick={() => setCountryFilter('ALL')}>
+                <Globe className="h-3.5 w-3.5" />
+                Show All
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 pt-2">
+          {displayedRooms.map((r, idx) => {
+            const rank = idx + 1
+            const rankClass =
+              countryFilter === 'ALL' && rank === 1
+                ? 'room-card-rank-1'
+                : countryFilter === 'ALL' && rank === 2
+                  ? 'room-card-rank-2'
+                  : countryFilter === 'ALL' && rank === 3
+                    ? 'room-card-rank-3'
+                    : 'border border-[#efe5fa] shadow-[0_10px_22px_-12px_rgba(90,48,140,0.28)]'
+            const hostFlag = Country.getCountryByCode(r.host?.country || '')?.flag
+            const bgGrads = [
+              'from-[#7c3aed] to-[#ec4899]',
+              'from-[#0284c7] to-[#6366f1]',
+              'from-[#ea580c] to-[#facc15]',
+              'from-[#0d9488] to-[#34d399]',
+            ]
 
-        {loading && rooms.length === 0 ? (
-          <div className="ms-glass divide-y divide-[#efefef] dark:divide-[#262626]">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="flex items-center gap-3 p-4">
-                <div className="ms-skeleton h-12 w-12 shrink-0 rounded-xl" />
-                <div className="flex-1 space-y-2">
-                  <div className="ms-skeleton h-4 w-1/3" />
-                  <div className="ms-skeleton h-3 w-1/2" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : visibleRooms.length === 0 ? (
-          <div className="ms-empty">
-            <div className="ms-empty-icon">
-              <Mic className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-black dark:text-white">No active rooms yet</p>
-              <p className="mt-0.5 text-xs text-[#737373] dark:text-[#a8a8a8]">
-                Create the first live voice room above
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="ms-glass divide-y divide-[#efefef] overflow-hidden dark:divide-[#262626]">
-            {visibleRooms.map((r, idx) => (
-              <button key={r.id} className="ms-row" onClick={() => tapRoom(r)}>
-                {r.host?.avatar_url ? (
-                  <img
-                    src={r.host.avatar_url}
-                    alt={r.name}
-                    loading="lazy"
-                    className="h-12 w-12 shrink-0 rounded-xl border border-[#dbdbdb] object-cover dark:border-[#262626]"
-                  />
-                ) : (
-                  <span
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white ${
-                      tileGrads[idx % tileGrads.length]
-                    }`}
-                  >
-                    <Mic className="h-5 w-5" />
+            return (
+              <button
+                key={r.id}
+                onClick={() => tapRoom(r)}
+                className={`group relative aspect-square w-full cursor-pointer overflow-visible rounded-[22px] text-left transition-transform active:scale-[0.97] ${rankClass}`}
+              >
+                {/* Rank #1 / #2 / #3 Crown Medallion sitting on top edge */}
+                {countryFilter === 'ALL' && rank <= 3 && (
+                  <span className="absolute -top-3.5 left-1/2 z-20 -translate-x-1/2">
+                    <RankMedallion rank={rank} size="sm" />
                   </span>
                 )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <p className="truncate text-sm font-semibold text-black dark:text-white">
-                      {r.name}
-                    </p>
-                    {r.is_private && <Lock className="h-3.5 w-3.5 shrink-0 text-[#0095f6]" />}
+
+                <div className="relative h-full w-full overflow-hidden rounded-[19px]">
+                  {r.host?.avatar_url ? (
+                    <img
+                      src={r.host.avatar_url}
+                      alt={r.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div
+                      className={`flex h-full w-full items-center justify-center bg-gradient-to-br ${
+                        bgGrads[idx % bgGrads.length]
+                      } text-white`}
+                    >
+                      <Mic className="h-12 w-12 opacity-90" />
+                    </div>
+                  )}
+
+                  {/* Subtle top-left private/level chip */}
+                  {r.is_private && (
+                    <span className="absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-[#fde047] backdrop-blur-sm">
+                      <Lock className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+
+                  {/* Scrim overlay for razor-sharp readability */}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-2.5 pt-8">
+                    <div className="flex items-end justify-between gap-1.5">
+                      <div className="min-w-0">
+                        <p className="truncate font-display text-sm font-bold text-white drop-shadow">
+                          {r.name}
+                        </p>
+                        <p className="truncate font-mono text-[10px] text-white/80 tabular-nums">
+                          ID {r.id} · Lv.{r.level || 1}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1 rounded-full bg-black/45 px-1.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm tabular-nums">
+                        {hostFlag && <span>{hostFlag}</span>}
+                        <Users className="h-3 w-3 text-[#fde047]" />
+                        {getCount(r)}
+                      </div>
+                    </div>
                   </div>
-                  <p className="truncate font-mono text-xs text-[#737373] tabular-nums dark:text-[#a8a8a8]">
-                    ID: {r.id} · {getCount(r)} online
-                  </p>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#737373] dark:text-[#a8a8a8]" />
               </button>
-            ))}
-          </div>
-        )}
-      </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Floating Daily Reward Shortcut Button (exact screenshot!) */}
+      <button
+        aria-label="Open Daily Reward"
+        onClick={onOpenDaily}
+        className="fixed bottom-24 right-4 z-30 flex h-16 w-16 cursor-pointer items-center justify-center drop-shadow-[0_10px_18px_rgba(236,72,153,0.45)] transition-transform hover:scale-105 active:scale-95"
+      >
+        <DailyCal3D className="h-16 w-16 anim-float" />
+      </button>
 
       {/* Private Room Password Modal */}
       {passModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px] anim-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[3px] anim-fade-in">
           <div className="ms-glass-strong w-full max-w-sm space-y-4 p-5 anim-scale-in">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Lock className="h-4 w-4 text-[#0095f6]" />
-                <h3 className="truncate text-base font-semibold text-black dark:text-white">
+                <Lock className="h-4 w-4 text-[#ec4899]" />
+                <h3 className="truncate font-display text-lg font-bold text-[#2b1f3d]">
                   {passModal.name}
                 </h3>
               </div>
               <button
                 aria-label="Close"
                 onClick={() => setPassModal(undefined)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#737373] hover:bg-[#f5f5f5] dark:text-[#a8a8a8] dark:hover:bg-[#262626]"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -374,18 +529,21 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
 
       {/* Create Room Bottom Sheet */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[2px] sm:items-center sm:p-4 anim-fade-in">
-          <div className="ms-glass-strong w-full max-w-md space-y-4 rounded-b-none p-5 pb-7 sm:rounded-b-3xl sm:pb-5 anim-sheet-up">
-            <div className="mx-auto h-1 w-10 rounded-full bg-[#dbdbdb] dark:bg-[#363636] sm:hidden" />
-            <div className="flex items-center justify-between border-b border-[#dbdbdb] pb-3 dark:border-[#262626]">
-              <h3 className="text-base font-semibold text-black dark:text-white">Create Room</h3>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[3px] sm:items-center sm:p-4 anim-fade-in">
+          <div className="ms-glass-strong w-full max-w-md space-y-4 rounded-b-none p-5 pb-7 sm:rounded-b-[28px] sm:pb-5 anim-sheet-up">
+            <div className="mx-auto h-1.5 w-11 rounded-full bg-[#e6d8f7] sm:hidden" />
+            <div className="flex items-center justify-between border-b border-[#f0e6fb] pb-3">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-[#ec4899]" />
+                <h3 className="font-display text-lg font-bold text-[#2b1f3d]">Create Voice Room</h3>
+              </div>
               <button
                 aria-label="Close create room"
                 onClick={() => {
                   setCreateOpen?.(false)
                   setMsg('')
                 }}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#737373] hover:bg-[#f5f5f5] dark:text-[#a8a8a8] dark:hover:bg-[#262626]"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -393,13 +551,13 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
 
             <input
               className="field"
-              placeholder="Room name"
+              placeholder="Party room name"
               maxLength={30}
               value={name}
               onChange={e => setName(e.target.value)}
             />
             <div className="relative">
-              <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373] dark:text-[#a8a8a8]" />
+              <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9c8cb3]" />
               <input
                 className="field pl-10"
                 type="password"
@@ -409,8 +567,8 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
               />
             </div>
             <label className="block space-y-1.5">
-              <span className="flex items-center gap-1.5 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
-                <Users className="h-3.5 w-3.5 text-[#0095f6]" />
+              <span className="flex items-center gap-1.5 text-xs font-bold text-[#6e6082]">
+                <Users className="h-3.5 w-3.5 text-[#ec4899]" />
                 Member invite access
               </span>
               <select
@@ -424,7 +582,7 @@ export default function Rooms({ me, jump, createOpen, setCreateOpen, onRoomChang
             </label>
             <button className="btn" disabled={!name.trim()} onClick={create}>
               <Mic className="h-4 w-4" />
-              Create Room
+              Launch Party Room
             </button>
             {msg && <p role="alert" className="ms-alert">{msg}</p>}
           </div>

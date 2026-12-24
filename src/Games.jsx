@@ -35,32 +35,36 @@ export default function Games() {
   }
 
   const list = [
-    ['star3d', '3D Royal Star Race', 'Starts in 20s · Finishes in 30s', Rocket, 'from-amber-400 to-orange-500'],
-    ['ludo', 'Ludo Number Challenge', 'Play with friends & roll the cup', Dice5, 'from-violet-500 to-fuchsia-600'],
-    ['run', 'Temple Run Battle', 'Dodge obstacles & outlast friends', Footprints, 'from-emerald-500 to-teal-600'],
-    ['roulette', 'Live Roulette', 'Spin every 45 seconds', Disc3, 'from-rose-500 to-pink-600'],
-    ['horse', 'Live Horse Racing', '7 lanes, live race multipliers', Trophy, 'from-[#0095f6] to-indigo-600'],
+    ['star3d', '3D Royal Star Race', 'Starts in 20s · Finishes in 30s', Rocket, 'from-amber-400 via-orange-500 to-rose-500'],
+    ['ludo', 'Ludo Number Challenge', 'Roll the cup & win with friends', Dice5, 'from-violet-500 to-fuchsia-500'],
+    ['run', 'Temple Run Battle', 'Dodge obstacles & beat the clock', Footprints, 'from-emerald-400 to-teal-500'],
+    ['roulette', 'Live Roulette', 'Spins live every 45 seconds', Disc3, 'from-rose-400 to-pink-600'],
+    ['horse', 'Live Horse Racing', '7 royal lanes & live multipliers', Trophy, 'from-sky-400 to-indigo-600'],
   ]
 
   return (
     <div className="space-y-3 anim-fade-up">
-      <div className="ms-glass divide-y divide-[#efefef] overflow-hidden dark:divide-[#262626]">
+      <div className="space-y-2.5">
         {list.map(([k, l, d, Icon, grad]) => (
-          <button key={k} className="ms-row py-3.5" onClick={() => setGame(k)}>
+          <button
+            key={k}
+            onClick={() => setGame(k)}
+            className="ms-card-interactive flex w-full cursor-pointer items-center gap-3.5 p-3.5 text-left"
+          >
             <span
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${grad} text-white`}
+              className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${grad} text-white shadow-md`}
             >
-              <Icon className="h-6 w-6" />
+              <Icon className="h-7 w-7" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-black dark:text-white">{l}</p>
-              <p className="truncate text-xs text-[#737373] dark:text-[#a8a8a8]">{d}</p>
+              <p className="truncate font-display text-base font-bold text-[#2b1f3d]">{l}</p>
+              <p className="truncate text-xs font-medium text-[#6e6082]">{d}</p>
             </div>
-            <ChevronRight className="h-4 w-4 shrink-0 text-[#737373] dark:text-[#a8a8a8]" />
+            <span className="btn-gold-sm shrink-0">Play</span>
           </button>
         ))}
       </div>
-      <p className="text-center text-xs text-[#737373] dark:text-[#a8a8a8]">
+      <p className="text-center text-xs font-medium text-[#8c7ba3]">
         Free to play · Points are for ranking only and have no cash value.
       </p>
     </div>
@@ -118,18 +122,18 @@ function Arcade({ game }) {
 
   return (
     <div className="ms-glass space-y-4 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#efefef] pb-3 dark:border-[#262626]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0e6fb] pb-3">
         <div>
-          <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">Your Score</p>
-          <p className="text-2xl font-bold text-black tabular-nums dark:text-white">
+          <p className="text-xs font-semibold text-[#6e6082]">Your Score</p>
+          <p className="font-display text-2xl font-bold text-[#2b1f3d] tabular-nums">
             {s.points} pts
           </p>
         </div>
         <div className="text-right">
-          <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+          <p className="text-xs font-semibold text-[#6e6082]">
             {open ? 'Picking open' : horse ? 'Race live' : 'Wheel spinning'}
           </p>
-          <p className="font-mono text-lg font-bold text-[#0095f6] tabular-nums">
+          <p className="font-mono text-lg font-bold text-[#ec4899] tabular-nums">
             {open ? `${30 - s.t}s` : `${Math.max(0, s.len - s.t)}s`}
           </p>
         </div>
@@ -140,7 +144,7 @@ function Arcade({ game }) {
           {[3, 5, 9, 4, 7, 12, 20].map((m, i) => (
             <div
               key={i}
-              className="relative flex h-9 items-center overflow-hidden rounded-xl border border-[#dbdbdb] bg-[#fafafa] px-3 dark:border-[#262626] dark:bg-[#1a1a1a]"
+              className="relative flex h-10 items-center overflow-hidden rounded-2xl border border-[#efe5fa] bg-[#faf5ff] px-3"
             >
               <span
                 className="absolute -scale-x-100 text-lg transition-all duration-1000"
@@ -150,7 +154,7 @@ function Arcade({ game }) {
               >
                 🏇
               </span>
-              <span className="ml-auto font-mono text-xs font-semibold text-black tabular-nums dark:text-white">
+              <span className="ml-auto font-mono text-xs font-bold text-[#2b1f3d] tabular-nums">
                 #{i + 1} · {m}x
               </span>
             </div>
@@ -158,7 +162,7 @@ function Arcade({ game }) {
         </div>
       ) : (
         <div
-          className={`mx-auto flex h-36 w-36 items-center justify-center rounded-full border-8 border-dashed border-[#0095f6] bg-[#fafafa] text-4xl font-bold text-black dark:bg-[#1a1a1a] dark:text-white ${
+          className={`mx-auto flex h-36 w-36 items-center justify-center rounded-full border-8 border-dashed border-[#ec4899] bg-[#fdf2f8] font-display text-4xl font-bold text-[#be185d] ${
             !open && !done ? 'animate-spin' : ''
           }`}
         >
@@ -167,7 +171,7 @@ function Arcade({ game }) {
       )}
 
       {done && (
-        <div className="rounded-xl bg-[#0095f6]/12 p-3 text-center text-lg font-bold text-[#0095f6]">
+        <div className="rounded-2xl bg-[#fdf2f8] p-3 text-center font-display text-lg font-bold text-[#db2777]">
           Result: {s.result}
         </div>
       )}
@@ -178,10 +182,10 @@ function Arcade({ game }) {
             key={c}
             disabled={!open}
             onClick={() => call(c)}
-            className={`min-h-[40px] min-w-[44px] cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold capitalize transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`min-h-[40px] min-w-[44px] cursor-pointer rounded-xl border px-3 py-2 text-xs font-bold capitalize transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
               pick === c
-                ? 'border-[#0095f6] bg-[#0095f6] text-white'
-                : 'border-[#dbdbdb] bg-[#efefef] text-black hover:bg-[#e4e4e4] dark:border-[#262626] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333]'
+                ? 'border-[#ec4899] bg-[#ec4899] text-white'
+                : 'border-[#e6d8f7] bg-[#faf5ff] text-[#2b1f3d] hover:bg-[#fce7f3]'
             }`}
           >
             {c}
@@ -241,7 +245,7 @@ function Lobby({ kind }) {
   if (!m) {
     return (
       <div className="ms-glass space-y-3 p-5">
-        <h3 className="text-base font-semibold text-black dark:text-white">
+        <h3 className="font-display text-lg font-bold text-[#2b1f3d]">
           {kind === 'ludo' ? 'Ludo Number Challenge' : 'Temple Run Battle'}
         </h3>
         <button className="btn" onClick={() => act('create')}>
@@ -263,9 +267,9 @@ function Lobby({ kind }) {
 
   return (
     <div className="ms-glass space-y-4 p-5">
-      <div className="space-y-1 border-b border-[#efefef] pb-3 dark:border-[#262626]">
-        <h3 className="text-base font-semibold text-black dark:text-white">Game #{m.id}</h3>
-        <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+      <div className="space-y-1 border-b border-[#f0e6fb] pb-3">
+        <h3 className="font-display text-lg font-bold text-[#2b1f3d]">Game #{m.id}</h3>
+        <p className="text-xs font-medium text-[#6e6082]">
           {(m.match_players || [])
             .map(p => `${p.p?.name || 'Player'}${m.done ? ` (${p.value ?? 'none'})` : ''}`)
             .join(' · ')}
@@ -274,7 +278,7 @@ function Lobby({ kind }) {
 
       {age < 59 && (
         <div className="space-y-3">
-          <p className="font-mono text-lg font-bold text-[#0095f6] tabular-nums">
+          <p className="font-mono text-lg font-bold text-[#ec4899] tabular-nums">
             Starts in {Math.ceil(59 - age)}s
           </p>
           {m.host === me && (
@@ -295,7 +299,7 @@ function Lobby({ kind }) {
               </button>
             </div>
           )}
-          <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+          <p className="text-xs text-[#6e6082]">
             Room members: share game number {m.id} in room chat.
           </p>
         </div>
@@ -306,17 +310,17 @@ function Lobby({ kind }) {
         !m.done &&
         (age < 89 ? (
           <div className="space-y-3">
-            <p className="font-mono text-sm font-semibold text-[#0095f6] tabular-nums">
+            <p className="font-mono text-sm font-bold text-[#ec4899] tabular-nums">
               Pick a number · {Math.ceil(89 - age)}s left
             </p>
             <div className="grid grid-cols-6 gap-2">
               {[1, 2, 3, 4, 5, 6].map(n => (
                 <button
                   key={n}
-                  className={`min-h-[48px] cursor-pointer rounded-xl border text-lg font-bold transition-all active:scale-95 ${
+                  className={`min-h-[48px] cursor-pointer rounded-2xl border text-lg font-bold transition-all active:scale-95 ${
                     mine?.value === n
-                      ? 'border-[#0095f6] bg-[#0095f6] text-white'
-                      : 'border-[#dbdbdb] bg-[#efefef] text-black dark:border-[#262626] dark:bg-[#262626] dark:text-white'
+                      ? 'border-[#ec4899] bg-[#ec4899] text-white'
+                      : 'border-[#e6d8f7] bg-[#faf5ff] text-[#2b1f3d]'
                   }`}
                   onClick={() => act('value', m.id, n)}
                 >
@@ -330,13 +334,11 @@ function Lobby({ kind }) {
             Roll the cup
           </button>
         ) : (
-          <p className="text-center text-sm text-[#737373] dark:text-[#a8a8a8]">
-            Waiting for the host to roll
-          </p>
+          <p className="text-center text-sm text-[#6e6082]">Waiting for the host to roll</p>
         ))}
 
       {kind === 'ludo' && m.done && (
-        <p className="animate-bounce py-4 text-center text-5xl font-bold text-[#0095f6] [animation-iteration-count:3]">
+        <p className="animate-bounce py-4 text-center font-display text-5xl font-bold text-[#ec4899] [animation-iteration-count:3]">
           🎲 {m.roll}
         </p>
       )}
@@ -419,7 +421,7 @@ function Runner({ seed, over }) {
   const o = obstacle(view.step)
   return (
     <div className="space-y-3 text-center">
-      <p className="rounded-xl bg-[#0095f6]/12 py-2 text-sm font-semibold text-[#0095f6]">
+      <p className="rounded-2xl bg-[#fdf2f8] py-2 text-sm font-bold text-[#db2777]">
         {o.type === 'block'
           ? 'Wall ahead: change lane'
           : o.type === 'low'
@@ -430,7 +432,7 @@ function Runner({ seed, over }) {
         {[0, 1, 2].map(i => (
           <div
             key={i}
-            className="flex h-14 items-center justify-center rounded-xl border border-[#dbdbdb] bg-[#fafafa] text-2xl dark:border-[#262626] dark:bg-[#1a1a1a]"
+            className="flex h-14 items-center justify-center rounded-2xl border border-[#efe5fa] bg-[#faf5ff] text-2xl"
           >
             {o.type !== 'block' ? (o.type === 'low' ? '🪵' : '🌿') : o.lane === i ? '🧱' : ''}
           </div>
@@ -438,10 +440,10 @@ function Runner({ seed, over }) {
         {[0, 1, 2].map(i => (
           <div
             key={i}
-            className={`flex h-14 items-center justify-center rounded-xl border text-2xl transition-colors ${
+            className={`flex h-14 items-center justify-center rounded-2xl border text-2xl transition-colors ${
               view.lane === i
-                ? 'border-[#0095f6] bg-[#0095f6]/12'
-                : 'border-[#dbdbdb] bg-[#fafafa] dark:border-[#262626] dark:bg-[#1a1a1a]'
+                ? 'border-[#ec4899] bg-[#fdf2f8]'
+                : 'border-[#efe5fa] bg-[#faf5ff]'
             }`}
           >
             {view.lane === i ? '🏃' : ''}
@@ -460,7 +462,7 @@ function Runner({ seed, over }) {
             className="btn-ghost min-h-[48px] flex-col gap-0.5 py-1.5 text-xs"
             onClick={() => press(k)}
           >
-            <Icon className="h-4 w-4 text-[#0095f6]" />
+            <Icon className="h-4 w-4 text-[#ec4899]" />
             <span>{label}</span>
           </button>
         ))}
