@@ -19,6 +19,7 @@ import {
   Share2,
   Smile,
   Sparkles,
+  Trash2,
   Trophy,
   UserPlus,
   UserX,
@@ -80,6 +81,8 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
   const [gamesOpen, setGamesOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatText, setChatText] = useState('')
+  const [confirmDeleteRoom, setConfirmDeleteRoom] = useState(false)
+  const [deletingRoom, setDeletingRoom] = useState(false)
 
   const live = useRef(null)
   const audio = useRef(null)
@@ -159,6 +162,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
       .channel(`room-${id}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members' }, load)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${id}` }, load)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'rooms', filter: `id=eq.${id}` }, () => exit())
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'room_events', filter: `room_id=eq.${id}` }, e =>
         setQueue(q => [...q, e.new])
       )
@@ -278,6 +282,28 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
     exit()
   }
 
+  const deleteCurrentRoom = async () => {
+    if (!owner || deletingRoom) return
+    setDeletingRoom(true)
+    setMsg('')
+    try {
+      let { error } = await db.rpc('delete_room', { p_room: id })
+      if (error) {
+        const direct = await db.from('rooms').delete().eq('id', id).eq('owner', me.id)
+        if (direct.error) {
+          setMsg(error.message || direct.error.message || 'Could not delete room')
+          setDeletingRoom(false)
+          return
+        }
+      }
+      live.current?.disconnect()
+      exit()
+    } catch (e) {
+      setMsg(e.message || 'Could not delete room')
+      setDeletingRoom(false)
+    }
+  }
+
   const SeatAvatar = ({ m, size = 'md', label }) => {
     const speaking = talk.includes(m.user_id)
     const dim = size === 'lg' ? 'h-20 w-20' : 'h-[60px] w-[60px]'
@@ -298,7 +324,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
                   : 'ring-[1.5px] ring-amber-300/70'
             }`}
           />
-          <Frame badge={m.p?.equipped_frame} scale={size === 'lg' ? 'scale-[1.85]' : 'scale-[1.75]'} />
+          <Frame dark badge={m.p?.equipped_frame} scale={size === 'lg' ? 'scale-[1.85]' : 'scale-[1.75]'} />
           {size === 'lg' && (
             <span className="absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-[#fde047] to-[#d97706] text-[#2c1200] shadow ring-2 ring-[#06040b]">
               <Crown className="h-3.5 w-3.5" />
@@ -484,7 +510,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
                     alt={m.p?.name || ''}
                     className="h-8 w-8 rounded-full border border-white/25 object-cover"
                   />
-                  <Frame badge={m.p?.equipped_frame} scale="scale-[1.6]" />
+                  <Frame dark badge={m.p?.equipped_frame} scale="scale-[1.6]" />
                 </button>
               ))}
           </div>
@@ -618,7 +644,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
                   alt=""
                   className="h-14 w-14 rounded-full border-2 border-amber-300 object-cover"
                 />
-                <Frame badge={pick.p?.equipped_frame} scale="scale-[1.75]" />
+                <Frame dark badge={pick.p?.equipped_frame} scale="scale-[1.75]" />
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-display text-lg font-bold text-white">
@@ -798,7 +824,10 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
               <h3 className="font-display text-lg font-bold text-white">Room Controls</h3>
               <button
                 aria-label="Close"
-                onClick={() => setMoreOpen(false)}
+                onClick={() => {
+                  setMoreOpen(false)
+                  setConfirmDeleteRoom(false)
+                }}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white"
               >
                 <X className="h-4 w-4" />
@@ -852,6 +881,45 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
               <LogOut className="h-4 w-4" />
               Leave Room
             </button>
+            {owner && (
+              !confirmDeleteRoom ? (
+                <button
+                  className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-red-500/50 bg-red-600/20 text-sm font-bold text-red-200"
+                  onClick={() => setConfirmDeleteRoom(true)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete My Room
+                </button>
+              ) : (
+                <div className="space-y-2 rounded-2xl border border-red-500/40 bg-red-950/50 p-3">
+                  <p className="text-center text-xs font-semibold text-red-100">
+                    Delete this room permanently? You can create a new room after deleting it.
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      disabled={deletingRoom}
+                      className="min-h-[40px] cursor-pointer rounded-full border border-white/20 bg-white/10 text-xs font-bold text-white"
+                      onClick={() => setConfirmDeleteRoom(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      disabled={deletingRoom}
+                      className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-red-600 text-xs font-bold text-white disabled:opacity-50"
+                      onClick={deleteCurrentRoom}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {deletingRoom ? 'Deleting…' : 'Confirm Delete'}
+                    </button>
+                  </div>
+                </div>
+              )
+            )}
+            {msg && (
+              <p role="alert" className="rounded-xl bg-rose-500/20 px-3 py-2 text-center text-xs font-semibold text-rose-200">
+                {msg}
+              </p>
+            )}
           </div>
         </div>
       )}

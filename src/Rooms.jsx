@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Sparkles,
+  Trash2,
   Users,
   X,
 } from 'lucide-react'
@@ -44,10 +45,26 @@ export default function Rooms({
   const [invites, setInvites] = useState(true)
   const [open, setOpen] = useState()
   const [msg, setMsg] = useState('')
+  const [myRoom, setMyRoom] = useState(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     onRoomChange?.(!!open)
   }, [open, onRoomChange])
+
+  const loadMyRoom = async () => {
+    if (!me?.id) return null
+    const { data } = await db
+      .from('rooms')
+      .select('*')
+      .eq('owner', me.id)
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    setMyRoom(data || null)
+    return data || null
+  }
 
   const loadRooms = async () => {
     setLoading(true)
@@ -73,6 +90,7 @@ export default function Rooms({
       }
 
       setRooms(res.data || [])
+      await loadMyRoom()
     } catch {
       setRooms([])
     } finally {
@@ -84,7 +102,15 @@ export default function Rooms({
     loadRooms()
     const t = setInterval(loadRooms, 25000)
     return () => clearInterval(t)
-  }, [])
+  }, [me?.id])
+
+  useEffect(() => {
+    if (createOpen) {
+      setConfirmDelete(false)
+      setMsg('')
+      loadMyRoom()
+    }
+  }, [createOpen])
 
   useEffect(() => {
     if (jump) {
@@ -129,8 +155,36 @@ export default function Rooms({
     }
   }
 
+  const deleteMyRoom = async roomId => {
+    if (!roomId || deleting) return
+    setDeleting(true)
+    setMsg('')
+    try {
+      let { error } = await db.rpc('delete_room', { p_room: roomId })
+      if (error) {
+        const direct = await db.from('rooms').delete().eq('id', roomId).eq('owner', me.id)
+        if (direct.error) {
+          setMsg(error.message || direct.error.message || 'Could not delete room')
+          setDeleting(false)
+          return
+        }
+      }
+      setConfirmDelete(false)
+      setMyRoom(null)
+      await loadRooms()
+    } catch (e) {
+      setMsg(e.message || 'Could not delete room')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   const create = async () => {
     setMsg('')
+    const existing = await loadMyRoom()
+    if (existing) {
+      return setMsg('You already have a room. Delete it before creating a new one.')
+    }
     const { data, error } = await db.rpc('create_room', { p_name: name.trim(), p_pass: newPass })
     if (error) return setMsg(error.message)
     await db.rpc('set_member_invite', { p_room: data, p_on: invites })
@@ -139,6 +193,7 @@ export default function Rooms({
     setName('')
     setNewPass('')
     setCreateOpen?.(false)
+    await loadMyRoom()
     setOpen({ id: data, seat: true })
   }
 
@@ -445,12 +500,19 @@ export default function Rooms({
                     </div>
                   )}
 
-                  {/* Subtle top-left private/level chip */}
-                  {r.is_private && (
-                    <span className="absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-[#fde047] backdrop-blur-sm">
-                      <Lock className="h-3.5 w-3.5" />
-                    </span>
-                  )}
+                  {/* Subtle top-left private / My Room chip */}
+                  <div className="absolute left-2 top-2 z-10 flex items-center gap-1">
+                    {r.owner === me.id && (
+                      <span className="rounded-full bg-gradient-to-r from-[#f472b6] to-[#ec4899] px-2 py-0.5 font-display text-[10px] font-bold text-white shadow">
+                        My Room
+                      </span>
+                    )}
+                    {r.is_private && (
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/55 text-[#fde047] backdrop-blur-sm">
+                        <Lock className="h-3.5 w-3.5" />
+                      </span>
+                    )}
+                  </div>
 
                   {/* Scrim overlay for razor-sharp readability */}
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-2.5 pt-8">
@@ -535,12 +597,15 @@ export default function Rooms({
             <div className="flex items-center justify-between border-b border-[#f0e6fb] pb-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-[#ec4899]" />
-                <h3 className="font-display text-lg font-bold text-[#2b1f3d]">Create Voice Room</h3>
+                <h3 className="font-display text-lg font-bold text-[#2b1f3d]">
+                  {myRoom ? 'Manage Your Room' : 'Create Voice Room'}
+                </h3>
               </div>
               <button
                 aria-label="Close create room"
                 onClick={() => {
                   setCreateOpen?.(false)
+                  setConfirmDelete(false)
                   setMsg('')
                 }}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
@@ -549,41 +614,103 @@ export default function Rooms({
               </button>
             </div>
 
-            <input
-              className="field"
-              placeholder="Party room name"
-              maxLength={30}
-              value={name}
-              onChange={e => setName(e.target.value)}
-            />
-            <div className="relative">
-              <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9c8cb3]" />
-              <input
-                className="field pl-10"
-                type="password"
-                placeholder="Password (leave empty for public)"
-                value={newPass}
-                onChange={e => setNewPass(e.target.value)}
-              />
-            </div>
-            <label className="block space-y-1.5">
-              <span className="flex items-center gap-1.5 text-xs font-bold text-[#6e6082]">
-                <Users className="h-3.5 w-3.5 text-[#ec4899]" />
-                Member invite access
-              </span>
-              <select
-                className="field"
-                value={invites ? 'yes' : 'no'}
-                onChange={e => setInvites(e.target.value === 'yes')}
-              >
-                <option value="yes">Yes — members can invite friends</option>
-                <option value="no">No — host only</option>
-              </select>
-            </label>
-            <button className="btn" disabled={!name.trim()} onClick={create}>
-              <Mic className="h-4 w-4" />
-              Launch Party Room
-            </button>
+            {myRoom ? (
+              <div className="space-y-3">
+                <div className="rounded-2xl border border-[#f5d0fe] bg-gradient-to-br from-[#fdf2f8] via-white to-[#f0fdfa] p-4 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-full bg-[#ec4899] px-2 py-0.5 text-[10px] font-bold text-white">
+                          Active
+                        </span>
+                        {myRoom.is_private && <Lock className="h-3.5 w-3.5 text-[#ec4899]" />}
+                      </div>
+                      <p className="mt-1 truncate font-display text-lg font-bold text-[#2b1f3d]">
+                        {myRoom.name}
+                      </p>
+                      <p className="font-mono text-xs text-[#6e6082] tabular-nums">
+                        ID: {myRoom.id} · Lv.{myRoom.level || 1}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800">
+                  1 account can have only 1 room at a time. Delete your current room to create a new one.
+                </p>
+
+                <button className="btn" onClick={() => enter(myRoom.id, true, '')}>
+                  <Mic className="h-4 w-4" />
+                  Enter My Room
+                </button>
+
+                {!confirmDelete ? (
+                  <button
+                    className="btn-danger w-full"
+                    onClick={() => setConfirmDelete(true)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Delete Room
+                  </button>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      className="btn-ghost"
+                      disabled={deleting}
+                      onClick={() => setConfirmDelete(false)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-full bg-rose-600 px-4 text-sm font-bold text-white shadow disabled:opacity-50"
+                      disabled={deleting}
+                      onClick={() => deleteMyRoom(myRoom.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      {deleting ? 'Deleting…' : 'Confirm Delete'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <input
+                  className="field"
+                  placeholder="Party room name"
+                  maxLength={30}
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                />
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9c8cb3]" />
+                  <input
+                    className="field pl-10"
+                    type="password"
+                    placeholder="Password (leave empty for public)"
+                    value={newPass}
+                    onChange={e => setNewPass(e.target.value)}
+                  />
+                </div>
+                <label className="block space-y-1.5">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-[#6e6082]">
+                    <Users className="h-3.5 w-3.5 text-[#ec4899]" />
+                    Member invite access
+                  </span>
+                  <select
+                    className="field"
+                    value={invites ? 'yes' : 'no'}
+                    onChange={e => setInvites(e.target.value === 'yes')}
+                  >
+                    <option value="yes">Yes — members can invite friends</option>
+                    <option value="no">No — host only</option>
+                  </select>
+                </label>
+                <button className="btn" disabled={!name.trim()} onClick={create}>
+                  <Mic className="h-4 w-4" />
+                  Launch Party Room
+                </button>
+              </>
+            )}
             {msg && <p role="alert" className="ms-alert">{msg}</p>}
           </div>
         </div>

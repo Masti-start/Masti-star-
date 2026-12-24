@@ -40,7 +40,7 @@ import {
   Trophy3D,
   Wallet3D,
 } from './GameIcons'
-import { Frame, url } from './media'
+import { ChromaVideo, Frame, url } from './media'
 import { BADGES } from './assets'
 
 export async function upload(file) {
@@ -67,18 +67,24 @@ export async function upload(file) {
 function ShowcaseTile({ title, videoKey, badge }) {
   const src = videoKey ? url(videoKey) : ''
   if (!src) return null
+  const isFrame = videoKey.startsWith('frame_')
   return (
     <div className="space-y-1.5">
       <p className="font-display text-sm font-bold text-[#2b1f3d]">{title}</p>
-      <div className="relative h-28 w-28 overflow-hidden rounded-[22px] border-2 border-[#efe5fa] bg-[#12071f] shadow-md">
-        <video
+      <div
+        className={`relative h-28 w-28 overflow-hidden rounded-[22px] border-2 shadow-md ${
+          isFrame
+            ? 'border-[#e9d5ff] bg-gradient-to-br from-[#2b1448] via-[#1b0c31] to-[#12071f]'
+            : 'border-[#efe5fa] bg-[#12071f]'
+        }`}
+      >
+        <ChromaVideo
           src={src}
-          muted
-          loop
-          autoPlay
-          playsInline
-          preload="metadata"
-          className="h-full w-full object-contain mix-blend-screen"
+          maxSize={240}
+          threshold={20}
+          softness={74}
+          darkBackdrop
+          className="h-full w-full object-contain"
         />
         <span className="absolute inset-x-1.5 bottom-1.5 truncate rounded-full bg-black/65 px-2 py-0.5 text-center font-mono text-[9px] font-bold text-[#fde047]">
           {badge}
