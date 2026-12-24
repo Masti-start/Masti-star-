@@ -76,8 +76,11 @@ function VipVideo({ plan, pay }) {
   )
 }
 
-export default function Wallet({ me, done }) {
-  const [tab, setTab] = useState('VIP')
+export default function Wallet({ me, done, initialTab = 'VIP' }) {
+  const [tab, setTab] = useState(initialTab)
+  useEffect(() => {
+    if (initialTab) setTab(initialTab)
+  }, [initialTab])
   const [plan, setPlan] = useState('vip_99')
   const [vips, setVips] = useState([])
   const [partner, setPartner] = useState()

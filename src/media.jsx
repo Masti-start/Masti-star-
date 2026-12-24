@@ -13,6 +13,16 @@ export const GIFTS = {
   100000000: '100M',
 }
 
+export const GIFT_META = {
+  5000: { label: 'Spark', short: '5k' },
+  100000: { label: 'Crown', short: '100k' },
+  1000000: { label: 'Star Jet', short: '1M' },
+  10000000: { label: 'Royal Car', short: '10M' },
+  15000000: { label: 'Castle', short: '15M' },
+  50000000: { label: 'Dragon', short: '50M' },
+  100000000: { label: 'Galaxy', short: '100M' },
+}
+
 export const url = key => {
   const path = PATHS[key]
   return path ? db.storage.from('app-assets').getPublicUrl(path).data.publicUrl : ''
@@ -34,7 +44,7 @@ export const clip = e =>
         : `rocket_${e.data?.level}`
   )
 
-export const Frame = ({ badge }) =>
+export const Frame = ({ badge, scale = 'scale-[1.85]', className = '' }) =>
   badge ? (
     <video
       src={url(`frame_${badge}`)}
@@ -43,7 +53,7 @@ export const Frame = ({ badge }) =>
       autoPlay
       playsInline
       preload="metadata"
-      className="pointer-events-none absolute inset-0 z-10 h-full w-full scale-[1.35] object-cover mix-blend-screen"
+      className={`pointer-events-none absolute inset-0 z-10 h-full w-full ${scale} object-contain mix-blend-screen drop-shadow-[0_0_12px_rgba(251,191,36,0.45)] ${className}`}
     />
   ) : null
 

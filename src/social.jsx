@@ -61,12 +61,46 @@ function Send({ go }) {
   )
 }
 
-export function RoomChat({ me, id }) {
+export function RoomChat({ me, id, compact = false, showInput = true }) {
   const rows = useFeed('room_messages', id)
   const [msg, setMsg] = useState('')
   const invite = async (fn, args) => {
     const { error } = await db.rpc(fn, args)
     setMsg(error?.message || 'Invite sent')
+  }
+  if (compact) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-2">
+        {msg && <p className="ms-status py-1.5 text-[11px]">{msg}</p>}
+        <div className="no-scrollbar flex-1 space-y-1.5 overflow-y-auto pr-1">
+          {rows.length === 0 && (
+            <div className="inline-flex items-center gap-2 rounded-2xl bg-black/35 px-3 py-1.5 text-xs text-white/75 backdrop-blur-sm">
+              <span className="inline-flex items-center rounded-md bg-gradient-to-r from-sky-500 to-indigo-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                Room
+              </span>
+              <span>Welcome to the stage! Say hello to everyone.</span>
+            </div>
+          )}
+          {rows.map(r => (
+            <div
+              key={r.id}
+              className="flex max-w-[92%] items-start gap-2 rounded-2xl bg-black/35 px-3 py-1.5 text-[13px] leading-snug text-white backdrop-blur-sm anim-fade-in"
+            >
+              <span className="mt-0.5 shrink-0 rounded-md bg-gradient-to-r from-amber-500 to-orange-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-black">
+                Lv.{r.level || 1}
+              </span>
+              <p className="min-w-0 break-words ms-text-crisp">
+                <span className="mr-1.5 font-display font-bold text-sky-300">{r.name}</span>
+                <span className="text-white/95">{r.text}</span>
+              </p>
+            </div>
+          ))}
+        </div>
+        {showInput && (
+          <Send go={text => db.from('room_messages').insert({ room_id: id, name: me.name, text })} />
+        )}
+      </div>
+    )
   }
   return (
     <div className="ms-glass space-y-3 p-4 anim-fade-up">
@@ -195,9 +229,9 @@ export function Banner({ me, join }) {
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'room_events', filter: 'kind=eq.rocket' },
         e => {
-          setRocket(e.new.room_id)
+          setRocket({ room_id: e.new.room_id, level: e.new.data?.level || 1 })
           clearTimeout(t)
-          t = setTimeout(() => setRocket(undefined), 3000)
+          t = setTimeout(() => setRocket(undefined), 5500)
         }
       )
       .on(
@@ -213,27 +247,34 @@ export function Banner({ me, join }) {
   }, [me.id])
   if (!rocket && !invite) return null
   return (
-    <div className="fixed inset-x-3 top-3 z-50 mx-auto max-w-md space-y-2">
+    <div className="pointer-events-none fixed inset-x-3 top-16 z-50 mx-auto max-w-md space-y-2">
       {rocket && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#ffc52e]/45 bg-gradient-to-r from-[#9d174d]/95 via-[#be185d]/95 to-[#b45309]/95 px-4 py-3 text-sm font-semibold text-white shadow-[0_14px_34px_-8px_rgba(225,29,138,0.6)] backdrop-blur-xl anim-sheet-up">
-          <span className="flex min-w-0 items-center gap-2 truncate">
-            <Rocket className="h-4 w-4 shrink-0 text-[#fde047]" />
-            <span className="truncate">Rocket launched in room {rocket}</span>
-          </span>
+        <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-amber-300/60 bg-gradient-to-r from-[#581c87]/95 via-[#701a75]/95 to-[#9a3412]/95 px-2.5 py-2 text-white shadow-[0_14px_34px_-6px_rgba(168,85,247,0.7)] backdrop-blur-xl anim-sheet-up">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-black shadow-md ring-2 ring-amber-200/80">
+            <Rocket className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-sm font-extrabold leading-tight">
+              Level {rocket.level} rocket launched!
+            </p>
+            <p className="truncate font-mono text-[11px] text-amber-200/90">
+              Room ID {rocket.room_id}
+            </p>
+          </div>
           <button
-            className="btn-gold-sm shrink-0"
-            onClick={() => join(rocket)}
+            className="shrink-0 cursor-pointer rounded-full bg-gradient-to-b from-amber-200 to-amber-400 px-4 py-1.5 font-display text-xs font-extrabold text-[#3b0764] shadow-md transition-transform hover:brightness-105 active:scale-95"
+            onClick={() => join(rocket.room_id)}
           >
-            Join
+            GO
           </button>
         </div>
       )}
       {invite && (
-        <div className="ms-glass-strong flex items-center justify-between gap-3 border-[#ffc52e]/35 px-4 py-3 text-sm text-white anim-sheet-up">
+        <div className="pointer-events-auto ms-glass-strong flex items-center justify-between gap-3 border-amber-400/40 px-4 py-3 text-sm text-white anim-sheet-up">
           <span className="min-w-0 flex-1 truncate font-medium">{invite.text}</span>
           <div className="flex shrink-0 items-center gap-1.5">
             <button
-              className="btn-gold-sm"
+              className="btn-gold-sm rounded-full"
               onClick={() => {
                 join(invite.room_id)
                 setInvite(undefined)
@@ -243,7 +284,7 @@ export function Banner({ me, join }) {
             </button>
             <button
               aria-label="Dismiss"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
               onClick={() => setInvite(undefined)}
             >
               <X className="h-4 w-4" />

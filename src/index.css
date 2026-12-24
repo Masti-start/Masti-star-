@@ -54,54 +54,93 @@
 }
 
 @layer components {
-  /* Dedicated isolated stage so backgrounds never bleed over foreground content */
+  /* Dedicated isolated stage with rich royal night base so screen-blended theme FX glow vividly */
   .ms-stage {
-    @apply relative isolate min-h-dvh w-full overflow-x-clip bg-[#070514];
+    @apply relative isolate min-h-dvh w-full overflow-x-clip bg-[#0b0518];
   }
 
   .ms-ambient {
     @apply pointer-events-none fixed inset-0 z-0 overflow-hidden;
     background:
-      radial-gradient(ellipse 85% 55% at 50% -16%, rgba(139, 92, 246, 0.34), transparent 62%),
-      radial-gradient(ellipse 55% 45% at 92% 18%, rgba(217, 70, 239, 0.16), transparent 62%),
-      radial-gradient(ellipse 55% 45% at 8% 82%, rgba(251, 191, 36, 0.12), transparent 62%),
-      #070514;
+      radial-gradient(ellipse 90% 52% at 50% -14%, rgba(168, 85, 247, 0.42), transparent 62%),
+      radial-gradient(ellipse 60% 45% at 96% 18%, rgba(236, 72, 153, 0.24), transparent 62%),
+      radial-gradient(ellipse 58% 44% at 4% 84%, rgba(251, 191, 36, 0.16), transparent 62%),
+      linear-gradient(180deg, #16092e 0%, #0b0518 48%, #070310 100%);
   }
 
   .ms-scrim {
     @apply pointer-events-none absolute inset-0;
-    background: linear-gradient(
-      180deg,
-      rgba(7, 5, 20, 0.78) 0%,
-      rgba(19, 12, 46, 0.66) 45%,
-      rgba(7, 5, 20, 0.9) 100%
+    background: radial-gradient(
+      ellipse 100% 70% at 50% 0%,
+      rgba(124, 58, 237, 0.12) 0%,
+      rgba(7, 3, 16, 0.28) 65%,
+      rgba(5, 2, 12, 0.55) 100%
     );
   }
 
-  /* Luxury dark-glass surfaces */
+  /* Theme animation overlay floating ABOVE text/cards without blocking any clicks */
+  .ms-theme-over {
+    @apply pointer-events-none fixed inset-0 z-[35] h-full w-full object-cover mix-blend-screen;
+  }
+
+  /* Subtle dark halo keeps white text crisp even when fireworks pass over it */
+  .ms-text-crisp {
+    text-shadow: 0 1px 8px rgba(4, 2, 12, 0.9), 0 0 2px rgba(4, 2, 12, 0.95);
+  }
+
+  /* Ornate party room discovery rank borders */
+  .ms-rank-1 {
+    box-shadow:
+      0 0 0 2.5px #fbbf24,
+      0 0 22px -2px rgba(251, 191, 36, 0.65),
+      inset 0 0 20px rgba(251, 191, 36, 0.2);
+  }
+  .ms-rank-2 {
+    box-shadow:
+      0 0 0 2.5px #67e8f9,
+      0 0 20px -2px rgba(56, 189, 248, 0.6),
+      inset 0 0 18px rgba(103, 232, 249, 0.18);
+  }
+  .ms-rank-3 {
+    box-shadow:
+      0 0 0 2.5px #fb923c,
+      0 0 20px -2px rgba(249, 115, 22, 0.55),
+      inset 0 0 18px rgba(251, 146, 60, 0.18);
+  }
+
+  /* Immersive voice room stage backdrop */
+  .ms-room-stage {
+    background:
+      radial-gradient(ellipse 80% 42% at 50% 0%, rgba(124, 58, 237, 0.34), transparent 62%),
+      radial-gradient(ellipse 60% 36% at 88% 72%, rgba(236, 72, 153, 0.14), transparent 60%),
+      radial-gradient(ellipse 55% 35% at 10% 80%, rgba(251, 191, 36, 0.1), transparent 60%),
+      linear-gradient(180deg, #100622 0%, #070312 52%, #05020b 100%);
+  }
+
+  /* Clean party surfaces */
   .ms-glass {
-    @apply rounded-2xl border border-white/10 bg-[#140d2b]/85 backdrop-blur-lg shadow-[0_14px_38px_-14px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)];
+    @apply rounded-2xl border border-white/10 bg-[#150b2b]/80 backdrop-blur-md shadow-[0_12px_32px_-14px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)];
   }
 
   .ms-glass-strong {
-    @apply rounded-2xl border border-white/15 bg-[#0e0820]/90 backdrop-blur-xl shadow-[0_22px_54px_-16px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)];
+    @apply rounded-3xl border border-white/15 bg-[#120826]/92 backdrop-blur-xl shadow-[0_22px_54px_-16px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.12)];
   }
 
   .ms-card-interactive {
-    @apply rounded-2xl border border-white/10 bg-[#140d2b]/85 backdrop-blur-lg shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.07)] transition-all duration-150 ease-out hover:border-amber-400/40 hover:bg-[#1a1138]/90 hover:shadow-[0_14px_34px_-12px_rgba(139,92,246,0.28)] active:scale-[0.98];
+    @apply rounded-2xl border border-white/10 bg-[#150b2b]/80 backdrop-blur-md shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.07)] transition-all duration-150 ease-out hover:border-amber-400/45 hover:bg-[#1e103c]/88 hover:shadow-[0_14px_34px_-12px_rgba(168,85,247,0.32)] active:scale-[0.98];
   }
 
   .ms-gold-card {
-    @apply rounded-2xl border border-amber-400/30 bg-gradient-to-br from-[#23144a]/92 via-[#140d2b]/94 to-[#26170c]/90 backdrop-blur-lg shadow-[0_16px_42px_-12px_rgba(251,191,36,0.25),inset_0_1px_0_rgba(253,224,71,0.22)];
+    @apply rounded-2xl border border-amber-400/35 bg-gradient-to-br from-[#2b1556]/88 via-[#170c32]/90 to-[#2f1a0a]/88 backdrop-blur-md shadow-[0_16px_42px_-12px_rgba(251,191,36,0.28),inset_0_1px_0_rgba(253,224,71,0.25)];
   }
 
   /* Empty State Card (icon-in-glow-circle) */
   .ms-empty {
-    @apply flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/10 bg-[#140d2b]/75 px-6 py-10 text-center backdrop-blur-lg;
+    @apply flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/10 bg-[#150b2b]/72 px-6 py-10 text-center backdrop-blur-md;
   }
 
   .ms-empty-icon {
-    @apply flex h-14 w-14 items-center justify-center rounded-full border border-amber-400/25 bg-gradient-to-br from-violet-500/20 via-amber-400/12 to-transparent text-amber-300 shadow-[0_0_28px_-6px_rgba(251,191,36,0.45)];
+    @apply flex h-14 w-14 items-center justify-center rounded-full border border-amber-400/25 bg-gradient-to-br from-violet-500/25 via-amber-400/12 to-transparent text-amber-300 shadow-[0_0_28px_-6px_rgba(251,191,36,0.45)];
   }
 
   /* Inputs */
