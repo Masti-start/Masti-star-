@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import {
   ArrowLeft,
   Coins,
+  Copy,
   Crown,
   Gamepad2,
   Gift,
@@ -382,6 +383,14 @@ export function Leaders({ me, onBack }) {
   const [period, setPeriod] = useState('weekly')
   const [title, setTitle] = useState()
   const [loading, setLoading] = useState(true)
+  const [copiedId, setCopiedId] = useState('')
+
+  const copyId = uid => {
+    if (!uid) return
+    navigator.clipboard?.writeText(String(uid))
+    setCopiedId(`ID ${uid} copied`)
+    setTimeout(() => setCopiedId(''), 1800)
+  }
 
   useEffect(() => {
     db.from('app_settings')
@@ -399,6 +408,22 @@ export function Leaders({ me, onBack }) {
     setLoading(true)
     const fetchBoard = async () => {
       try {
+        const boardKey = `board:${cat}:${period}`
+        const { data: pinnedRow } = await db
+          .from('app_settings')
+          .select('value')
+          .eq('key', boardKey)
+          .maybeSingle()
+
+        let pinned = []
+        try {
+          const parsed = pinnedRow?.value ? JSON.parse(pinnedRow.value) : []
+          if (Array.isArray(parsed)) pinned = parsed
+        } catch {
+          pinned = []
+        }
+
+        let liveRows = []
         if (cat === 'room') {
           const { data } = await db
             .from('rooms')
@@ -406,17 +431,13 @@ export function Leaders({ me, onBack }) {
             .order('level', { ascending: false })
             .order('id', { ascending: false })
             .limit(20)
-          if (active) {
-            setRows(
-              (data || []).map(r => ({
-                id: r.id,
-                uid: r.id,
-                name: r.name,
-                avatar_url: r.host?.avatar_url,
-                score: `Lv.${r.level || 1}`,
-              }))
-            )
-          }
+          liveRows = (data || []).map(r => ({
+            id: String(r.id),
+            uid: r.id,
+            name: r.name,
+            avatar_url: r.host?.avatar_url,
+            score: `Lv.${r.level || 1}`,
+          }))
         } else {
           const [{ data: leaders }, { data: profiles }] = await Promise.all([
             db.rpc('monthly_leaders'),
@@ -428,18 +449,15 @@ export function Leaders({ me, onBack }) {
           ])
           const mapKey = cat === 'recharger' ? 'seller' : cat === 'charm' ? 'vip' : 'gifter'
           const champ = (leaders || []).find(l => l.category === mapKey)
-          const formatted = (profiles || []).map(p => ({
+          liveRows = (profiles || []).map(p => ({
             id: p.id,
             uid: p.uid,
             name: p.name,
             avatar_url: p.avatar_url,
-            score:
-              cat === 'recharger'
-                ? formatShort(p.coins)
-                : `Lv.${p.level || 1}`,
+            score: cat === 'recharger' ? formatShort(p.coins) : `Lv.${p.level || 1}`,
           }))
-          if (champ && !formatted.some(x => x.name === champ.name)) {
-            formatted.unshift({
+          if (champ && !liveRows.some(x => x.name === champ.name)) {
+            liveRows.unshift({
               id: champ.user_id || 'champ',
               uid: champ.uid || 'Top 1',
               name: champ.name,
@@ -447,8 +465,65 @@ export function Leaders({ me, onBack }) {
               score: 'Top 1',
             })
           }
-          if (active) setRows(formatted)
         }
+
+        // Hydrate pinned entries with latest live avatar/name if available
+        const liveByUid = new Map(liveRows.map(x => [String(x.uid), x]))
+        const missingUids = pinned
+          .map(p => Number(p.uid))
+          .filter(u => u && !liveByUid.has(String(u)))
+
+        if (missingUids.length > 0) {
+          if (cat === 'room') {
+            const { data: extra } = await db
+              .from('rooms')
+              .select('id, name, level, host:profiles!rooms_owner_fkey(avatar_url)')
+              .in('id', missingUids)
+            extra?.forEach(r => {
+              liveByUid.set(String(r.id), {
+                id: String(r.id),
+                uid: r.id,
+                name: r.name,
+                avatar_url: r.host?.avatar_url,
+                score: `Lv.${r.level || 1}`,
+              })
+            })
+          } else {
+            const { data: extra } = await db
+              .from('profiles')
+              .select('id, uid, name, avatar_url, level')
+              .in('uid', missingUids)
+            extra?.forEach(p => {
+              liveByUid.set(String(p.uid), {
+                id: p.id,
+                uid: p.uid,
+                name: p.name,
+                avatar_url: p.avatar_url,
+                score: `Lv.${p.level || 1}`,
+              })
+            })
+          }
+        }
+
+        const pinnedMerged = pinned.map(item => {
+          const fresh = liveByUid.get(String(item.uid))
+          return {
+            id: fresh?.id || item.id || String(item.uid),
+            uid: item.uid,
+            name: fresh?.name || item.name || 'Champion',
+            avatar_url: fresh?.avatar_url || item.avatar_url,
+            score: item.score || fresh?.score || 'Top',
+            pinned: true,
+          }
+        })
+
+        const usedUids = new Set(pinnedMerged.map(x => String(x.uid)))
+        const combined = [
+          ...pinnedMerged,
+          ...liveRows.filter(x => !usedUids.has(String(x.uid))),
+        ].slice(0, 20)
+
+        if (active) setRows(combined)
       } catch {
         if (active) setRows([])
       } finally {
@@ -554,19 +629,29 @@ export function Leaders({ me, onBack }) {
         </div>
 
         <p className="mx-auto mt-2 rounded-full border border-amber-300/40 bg-black/45 px-4 py-1 text-center text-[11px] font-semibold text-[#fde68a] backdrop-blur-sm">
-          {period === 'monthly' ? `${monthLabel} Season` : 'Live Weekly Rankings'} · Updated live
+          {period === 'monthly' ? `${monthLabel} Season` : 'Weekly Hall of Fame'}
         </p>
+
+        {copiedId && (
+          <p className="mx-auto mt-2 rounded-full bg-emerald-500/90 px-3.5 py-1 text-center text-[11px] font-bold text-white shadow anim-scale-in">
+            {copiedId}
+          </p>
+        )}
 
         {/* Grand Podium (#2 Left, #1 Center Crown, #3 Right) */}
         {loading ? (
-          <div className="my-8 flex justify-center">
+          <div className="my-10 flex justify-center">
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#fde047] border-t-transparent" />
           </div>
         ) : (
           <>
-            <div className="mt-6 grid grid-cols-3 items-end gap-2">
+            <div className="mt-7 grid grid-cols-3 items-end gap-2">
               {/* #2 Silver-Ice */}
-              <div className="flex flex-col items-center rounded-[22px] border-2 border-[#7dd3fc] bg-gradient-to-b from-[#0ea5e9]/85 via-[#0369a1]/85 to-[#082f49]/95 p-2.5 pb-3 text-center shadow-[0_12px_28px_-8px_rgba(0,0,0,0.7)]">
+              <button
+                type="button"
+                onClick={() => copyId(top2?.uid)}
+                className="flex cursor-pointer flex-col items-center rounded-[22px] border-2 border-[#7dd3fc] bg-gradient-to-b from-[#0ea5e9]/85 via-[#0369a1]/85 to-[#082f49]/95 p-2.5 pb-3 text-center shadow-[0_12px_28px_-8px_rgba(0,0,0,0.7)] transition-transform active:scale-95"
+              >
                 <div className="-mt-6 mb-1">
                   <RankMedallion rank={2} size="sm" />
                 </div>
@@ -578,34 +663,51 @@ export function Leaders({ me, onBack }) {
                 <p className="mt-1.5 w-full truncate font-display text-xs font-bold text-white">
                   {top2?.name || 'Open'}
                 </p>
+                {top2?.uid && (
+                  <p className="font-mono text-[9px] text-sky-100/80 tabular-nums">ID {top2.uid}</p>
+                )}
                 <span className="mt-1 rounded-full bg-black/35 px-2 py-0.5 font-mono text-[10px] font-bold text-[#bae6fd] tabular-nums">
                   {top2?.score || '—'}
                 </span>
-              </div>
+              </button>
 
               {/* #1 Grand Golden Crown */}
-              <div className="relative flex flex-col items-center rounded-[26px] border-[3px] border-[#facc15] bg-gradient-to-b from-[#991b1b]/95 via-[#7f1d1d]/95 to-[#450a0a]/95 p-3 pb-4 text-center shadow-[0_0_32px_-2px_rgba(250,204,21,0.75)]">
-                <Crown className="-mt-9 mb-0.5 h-10 w-10 fill-[#facc15] text-[#fef08a] drop-shadow-[0_4px_12px_rgba(250,204,21,0.85)] anim-float" />
-                <div className="relative">
+              <button
+                type="button"
+                onClick={() => copyId(top1?.uid)}
+                className="relative flex cursor-pointer flex-col items-center rounded-[26px] border-[3px] border-[#facc15] bg-gradient-to-b from-[#991b1b]/95 via-[#7f1d1d]/95 to-[#450a0a]/95 p-3 pb-4 text-center shadow-[0_0_34px_-2px_rgba(250,204,21,0.8)] transition-transform active:scale-95"
+              >
+                <div className="pointer-events-none absolute -top-6 h-24 w-24 rounded-full bg-[#facc15]/30 blur-2xl anim-glow" />
+                <Crown className="relative z-10 -mt-9 mb-0.5 h-10 w-10 fill-[#facc15] text-[#fef08a] drop-shadow-[0_4px_12px_rgba(250,204,21,0.9)] anim-float" />
+                <div className="relative z-10">
                   <img
                     src={top1?.avatar_url || '/logo.png'}
                     alt={top1?.name || ''}
-                    className="h-[74px] w-[74px] rounded-full border-[3px] border-[#fef08a] object-cover shadow-[0_0_18px_rgba(250,204,21,0.7)]"
+                    className="h-[74px] w-[74px] rounded-full border-[3px] border-[#fef08a] object-cover shadow-[0_0_22px_rgba(250,204,21,0.8)]"
                   />
                   <span className="absolute -bottom-2 left-1/2 -translate-x-1/2">
                     <RankMedallion rank={1} size="sm" />
                   </span>
                 </div>
-                <p className="mt-3.5 w-full truncate font-display text-sm font-bold text-[#fef08a]">
+                <p className="relative z-10 mt-3.5 w-full truncate font-display text-sm font-bold text-[#fef08a]">
                   {top1?.name || 'Claim #1'}
                 </p>
-                <span className="mt-1 rounded-full border border-amber-300/60 bg-black/45 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#fde047] tabular-nums">
+                {top1?.uid && (
+                  <p className="relative z-10 font-mono text-[9px] text-amber-200/85 tabular-nums">
+                    ID {top1.uid}
+                  </p>
+                )}
+                <span className="relative z-10 mt-1 rounded-full border border-amber-300/60 bg-black/45 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#fde047] tabular-nums">
                   {top1?.score || '—'}
                 </span>
-              </div>
+              </button>
 
               {/* #3 Rose-Bronze */}
-              <div className="flex flex-col items-center rounded-[22px] border-2 border-[#fdba74] bg-gradient-to-b from-[#ea580c]/85 via-[#9a3412]/85 to-[#431407]/95 p-2.5 pb-3 text-center shadow-[0_12px_28px_-8px_rgba(0,0,0,0.7)]">
+              <button
+                type="button"
+                onClick={() => copyId(top3?.uid)}
+                className="flex cursor-pointer flex-col items-center rounded-[22px] border-2 border-[#fdba74] bg-gradient-to-b from-[#ea580c]/85 via-[#9a3412]/85 to-[#431407]/95 p-2.5 pb-3 text-center shadow-[0_12px_28px_-8px_rgba(0,0,0,0.7)] transition-transform active:scale-95"
+              >
                 <div className="-mt-6 mb-1">
                   <RankMedallion rank={3} size="sm" />
                 </div>
@@ -617,18 +719,23 @@ export function Leaders({ me, onBack }) {
                 <p className="mt-1.5 w-full truncate font-display text-xs font-bold text-white">
                   {top3?.name || 'Open'}
                 </p>
+                {top3?.uid && (
+                  <p className="font-mono text-[9px] text-orange-100/80 tabular-nums">ID {top3.uid}</p>
+                )}
                 <span className="mt-1 rounded-full bg-black/35 px-2 py-0.5 font-mono text-[10px] font-bold text-[#fed7aa] tabular-nums">
                   {top3?.score || '—'}
                 </span>
-              </div>
+              </button>
             </div>
 
             {/* Ranks #4+ Crimson & Gold Filigree Banner Rows */}
             <div className="mt-5 space-y-2.5">
               {rest.map((r, i) => (
-                <div
+                <button
+                  type="button"
                   key={`${r.id}-${i}`}
-                  className="palace-row flex items-center gap-3 rounded-2xl px-3.5 py-2.5"
+                  onClick={() => copyId(r.uid)}
+                  className="palace-row flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-transform active:scale-[0.985]"
                 >
                   <RankMedallion rank={i + 4} size="md" />
                   <img
@@ -640,14 +747,15 @@ export function Leaders({ me, onBack }) {
                     <p className="truncate font-display text-sm font-bold text-white">
                       {r.name}
                     </p>
-                    <p className="truncate font-mono text-[11px] text-amber-200/80 tabular-nums">
+                    <p className="inline-flex items-center gap-1 truncate font-mono text-[11px] text-amber-200/80 tabular-nums">
                       ID: {r.uid}
+                      <Copy className="h-3 w-3 opacity-70" />
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-black/35 px-2.5 py-1 font-mono text-xs font-bold text-[#fde68a] tabular-nums">
+                  <span className="shrink-0 rounded-full border border-amber-300/35 bg-black/35 px-2.5 py-1 font-mono text-xs font-bold text-[#fde68a] tabular-nums">
                     {r.score}
                   </span>
-                </div>
+                </button>
               ))}
               {rows.length === 0 && (
                 <div className="palace-row rounded-2xl p-6 text-center text-sm text-amber-100">
@@ -662,16 +770,19 @@ export function Leaders({ me, onBack }) {
       {/* Sticky Bottom Your Rank Card (Exact Party BD Style!) */}
       {me && (
         <div className="fixed inset-x-0 bottom-0 z-30 p-3 pb-safe">
-          <div className="palace-row mx-auto flex max-w-2xl items-center gap-3 rounded-2xl px-4 py-2.5">
+          <div className="palace-row mx-auto flex max-w-2xl items-center gap-3 rounded-2xl px-4 py-2.5 shadow-[0_-10px_28px_rgba(0,0,0,0.65)]">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#fde047]/60 bg-black/45 font-mono text-xs font-extrabold text-[#fef08a] tabular-nums">
+              {myIndex >= 0 ? `#${myIndex + 1}` : '—'}
+            </span>
             <img
               src={me.avatar_url || '/logo.png'}
               alt={me.name}
-              className="h-11 w-11 shrink-0 rounded-full border-2 border-[#facc15] object-cover"
+              className="h-10 w-10 shrink-0 rounded-full border-2 border-[#facc15] object-cover"
             />
             <div className="min-w-0 flex-1">
               <p className="truncate font-display text-sm font-bold text-white">{me.name}</p>
-              <p className="text-xs font-semibold text-amber-200/85">
-                {myIndex >= 0 ? `Rank #${myIndex + 1}` : 'Not ranked yet'}
+              <p className="text-[11px] font-semibold text-amber-200/85">
+                {myIndex >= 0 ? `Ranked #${myIndex + 1} · ${rows[myIndex]?.score || ''}` : 'Not ranked yet'}
               </p>
             </div>
             <LevelBadge level={me.level || 1} size="sm" />

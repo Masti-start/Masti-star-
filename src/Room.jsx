@@ -63,12 +63,19 @@ const SeatAvatar = memo(function SeatAvatar({ m, speaking, size = 'md', label, o
       className="flex cursor-pointer flex-col items-center gap-1.5 overflow-visible text-center transition-transform active:scale-95"
     >
       <span className={`relative flex ${dim} items-center justify-center overflow-visible`}>
+        {/* Live concentric sound-wave ripple rings when talking (visible even with Frame!) */}
+        {speaking && (
+          <>
+            <span aria-hidden="true" className="ms-speak-wave z-[1]" />
+            <span aria-hidden="true" className="ms-speak-wave-2 z-[1]" />
+          </>
+        )}
         <img
           src={m.p?.avatar_url || '/logo.png'}
           alt={m.p?.name || 'Member'}
-          className={`relative z-0 ${dim} rounded-full object-cover transition-all ${
+          className={`relative z-[2] ${dim} rounded-full object-cover transition-all ${
             speaking
-              ? 'ring-[3px] ring-emerald-400 shadow-[0_0_20px_rgba(52,211,153,0.75)]'
+              ? 'ring-[3px] ring-emerald-400 shadow-[0_0_24px_rgba(52,211,153,0.9)]'
               : hasFrame
                 ? 'ring-1 ring-white/25'
                 : size === 'lg'
@@ -81,7 +88,18 @@ const SeatAvatar = memo(function SeatAvatar({ m, speaking, size = 'md', label, o
           badge={m.p?.equipped_frame}
           sizeClass={size === 'lg' ? 'h-[148%] w-[148%]' : 'h-[142%] w-[142%]'}
         />
-        {size === 'lg' && (
+        {/* Animated 3-bar audio equalizer pill when speaking */}
+        {speaking && (
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-1.5 left-1/2 z-[25] flex -translate-x-1/2 items-end gap-[2px] rounded-full border border-emerald-300/70 bg-[#052e22]/95 px-2 py-1 shadow-[0_0_12px_rgba(52,211,153,0.75)]"
+          >
+            <span className="ms-eq-bar" style={{ animationDelay: '0ms' }} />
+            <span className="ms-eq-bar" style={{ animationDelay: '180ms' }} />
+            <span className="ms-eq-bar" style={{ animationDelay: '340ms' }} />
+          </span>
+        )}
+        {size === 'lg' && !speaking && (
           <span className="absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-[#fde047] to-[#d97706] text-[#2c1200] shadow ring-2 ring-[#06040b]">
             <Crown className="h-3.5 w-3.5" />
           </span>
@@ -302,6 +320,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
   const [room, setRoom] = useState()
   const [list, setList] = useState([])
   const [talk, setTalk] = useState([])
+  const [selfTalk, setSelfTalk] = useState(false)
   const [pick, setPick] = useState()
   const [view, setView] = useState()
   const [queue, setQueue] = useState([])
@@ -324,6 +343,13 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
   const live = useRef(null)
   const audio = useRef(null)
   const offRef = useRef(false)
+  const micMutedRef = useRef(false)
+  const seatBusyRef = useRef(false)
+
+  useEffect(() => {
+    micMutedRef.current = micMuted
+    if (micMuted) setSelfTalk(false)
+  }, [micMuted])
 
   const handlePickMember = useCallback(m => setPick(m), [])
   const openRocketSheet = useCallback(() => setRocketOpen(true), [])
@@ -349,7 +375,58 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
     return { roomData: r.data, members: m.data || [] }
   }
 
+  // Instant 0ms optimistic seat switching + non-blocking background LiveKit permission sync
   const act = async (action, seat, target) => {
+    if (action === 'seat') {
+      if (seatBusyRef.current) return
+      seatBusyRef.current = true
+      setMsg('')
+      let snapshot = null
+      setList(prev => {
+        snapshot = prev
+        if (prev.some(x => x.user_id === me.id)) {
+          return prev.map(x => (x.user_id === me.id ? { ...x, seat } : x))
+        }
+        return [
+          ...prev,
+          {
+            user_id: me.id,
+            room_id: id,
+            seat,
+            muted: false,
+            p: {
+              name: me.name,
+              avatar_url: me.avatar_url,
+              level: me.level || 1,
+              equipped_frame: me.equipped_frame,
+            },
+          },
+        ]
+      })
+
+      try {
+        const { error } = await db.rpc('room_action', {
+          p_room: id,
+          p_action: 'seat',
+          p_seat: seat,
+          p_target: target,
+        })
+        if (error) {
+          if (snapshot) setList(snapshot)
+          setMsg(error.message)
+          return
+        }
+        // Refresh LiveKit publish permission in background so UI never freezes waiting for edge fn
+        sync(target || me.id)
+          .then(() => mic())
+          .catch(() => {})
+        load()
+      } finally {
+        seatBusyRef.current = false
+      }
+      return
+    }
+
     const { error } = await db.rpc('room_action', {
       p_room: id,
       p_action: action,
@@ -359,15 +436,15 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
     setMsg(error?.message || '')
     if (error) return
     if (action !== 'beat' && action !== 'leave') {
-      await sync(target || me.id)
-      await load()
+      sync(target || me.id).catch(() => {})
+      load()
     }
   }
 
   const mic = () => {
     const p = live.current?.localParticipant
     const allowed = !!p?.permissions?.canPublish
-    p?.setMicrophoneEnabled(allowed && !micMuted).catch(() =>
+    p?.setMicrophoneEnabled(allowed && !micMutedRef.current).catch(() =>
       setMsg('Allow microphone access to speak')
     )
   }
@@ -380,11 +457,67 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
     }
     const next = !micMuted
     setMicMuted(next)
+    micMutedRef.current = next
+    if (next) setSelfTalk(false)
     await p.setMicrophoneEnabled(!next).catch(() => {})
   }
 
   useEffect(() => {
     const lk = (live.current = new LiveRoom())
+    let meterTimer = 0
+    let audioCtx = null
+    let analyser = null
+    let sourceNode = null
+    let attachedTrackSid = null
+    let lastLoud = 0
+
+    const stopMeter = () => {
+      if (meterTimer) clearInterval(meterTimer)
+      meterTimer = 0
+      try {
+        sourceNode?.disconnect()
+      } catch {}
+      sourceNode = null
+      analyser = null
+      attachedTrackSid = null
+    }
+
+    const startLocalMicMeter = () => {
+      try {
+        const pub = [...lk.localParticipant.audioTrackPublications.values()][0]
+        const mediaTrack = pub?.track?.mediaStreamTrack
+        if (!mediaTrack || pub.trackSid === attachedTrackSid) return
+        stopMeter()
+        attachedTrackSid = pub.trackSid
+        const AC = window.AudioContext || window.webkitAudioContext
+        if (!AC) return
+        if (!audioCtx) audioCtx = new AC()
+        const stream = new MediaStream([mediaTrack])
+        sourceNode = audioCtx.createMediaStreamSource(stream)
+        analyser = audioCtx.createAnalyser()
+        analyser.fftSize = 256
+        sourceNode.connect(analyser)
+        const buf = new Uint8Array(analyser.frequencyBinCount)
+        meterTimer = window.setInterval(() => {
+          if (micMutedRef.current || !analyser) {
+            setSelfTalk(false)
+            return
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {})
+          analyser.getByteFrequencyData(buf)
+          let sum = 0
+          for (let i = 0; i < buf.length; i++) sum += buf[i]
+          const avg = sum / buf.length
+          if (avg > 14) {
+            lastLoud = Date.now()
+            setSelfTalk(true)
+          } else if (Date.now() - lastLoud > 450) {
+            setSelfTalk(false)
+          }
+        }, 120)
+      } catch {}
+    }
+
     lk.on(RoomEvent.TrackSubscribed, t => {
       if (t.kind === 'audio') {
         const el = t.attach()
@@ -394,6 +527,11 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
     })
       .on(RoomEvent.TrackUnsubscribed, t => t.detach().forEach(el => el.remove()))
       .on(RoomEvent.ActiveSpeakersChanged, s => setTalk(s.map(p => p.identity)))
+      .on(RoomEvent.LocalTrackPublished, () => startLocalMicMeter())
+      .on(RoomEvent.LocalTrackUnpublished, () => {
+        stopMeter()
+        setSelfTalk(false)
+      })
       .on(RoomEvent.ParticipantPermissionsChanged, (_, p) => {
         if (p === lk.localParticipant) mic()
       })
@@ -412,23 +550,26 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
 
     ;(async () => {
       const { roomData, members } = await load()
-      const { data, error } = await sync()
-      if (error || !data?.url || !data?.token) return setMsg('Voice is not available right now')
-      await lk.connect(data.url, data.token)
-      await lk.startAudio()
       if (autoSeat) {
         const maxSeats = roomData?.level >= 5 ? 15 : roomData?.level >= 4 ? 13 : 10
         const free = Array.from({ length: maxSeats }, (_, i) => i + 1).find(
           n => !members.some(m => m.seat === n)
         )
-        if (free) await act('seat', free)
+        if (free) act('seat', free)
       }
+      const { data, error } = await sync()
+      if (error || !data?.url || !data?.token) return setMsg('Voice is not available right now')
+      await lk.connect(data.url, data.token)
+      await lk.startAudio()
       mic()
+      startLocalMicMeter()
     })().catch(e => setMsg(e.message))
 
     const beat = setInterval(() => act('beat'), 30000)
     return () => {
       clearInterval(beat)
+      stopMeter()
+      audioCtx?.close?.().catch(() => {})
       db.removeChannel(ch)
       lk.disconnect()
     }
@@ -625,7 +766,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
           {heroMember ? (
             <SeatAvatar
               m={heroMember}
-              speaking={talk.includes(heroMember.user_id)}
+              speaking={talk.includes(heroMember.user_id) || (heroMember.user_id === me.id && selfTalk)}
               size="lg"
               label={heroMember.p?.name || 'Host'}
               onPick={handlePickMember}
@@ -655,7 +796,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
               <SeatAvatar
                 key={`seat-${seatNo}`}
                 m={m}
-                speaking={talk.includes(m.user_id)}
+                speaking={talk.includes(m.user_id) || (m.user_id === me.id && selfTalk)}
                 label={m.p?.name || `No. ${seatNo}`}
                 onPick={handlePickMember}
               />

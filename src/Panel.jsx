@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   Coins,
   FileText,
@@ -10,6 +12,8 @@ import {
   Megaphone,
   Palette,
   Paperclip,
+  Plus,
+  Search,
   Send,
   ShieldCheck,
   Trash2,
@@ -618,45 +622,380 @@ function Log({ rpc }) {
   )
 }
 
-function Leaders({ rpc }) {
-  const [v, set] = useState({})
+function Leaders({ rpc, say }) {
+  const cats = [
+    ['gifter', 'Gifter'],
+    ['charm', 'Charm'],
+    ['room', 'Room'],
+    ['gamer', 'Gamer'],
+    ['recharger', 'Recharger'],
+  ]
+  const [cat, setCat] = useState('gifter')
+  const [period, setPeriod] = useState('weekly')
+  const [label, setLabel] = useState('')
+  const [entries, setEntries] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [searchQ, setSearchQ] = useState('')
+  const [results, setResults] = useState([])
+  const [picked, setPicked] = useState(null)
+  const [rankInput, setRankInput] = useState('1')
+  const [scoreInput, setScoreInput] = useState('')
+  const [confirmClear, setConfirmClear] = useState(false)
+
   const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7)
+  const boardKey = `board:${cat}:${period}`
+
+  const loadBoard = async () => {
+    setLoading(true)
+    const [{ data: boardRow }, { data: lblRow }] = await Promise.all([
+      db.from('app_settings').select('value').eq('key', boardKey).maybeSingle(),
+      db.from('app_settings').select('value').eq('key', `label:${month}`).maybeSingle(),
+    ])
+    setLabel(lblRow?.value || '')
+    try {
+      const parsed = boardRow?.value ? JSON.parse(boardRow.value) : []
+      setEntries(Array.isArray(parsed) ? parsed : [])
+    } catch {
+      setEntries([])
+    }
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    setConfirmClear(false)
+    setPicked(null)
+    setResults([])
+    setSearchQ('')
+    loadBoard()
+  }, [cat, period])
+
+  const doSearch = async e => {
+    e?.preventDefault()
+    const q = searchQ.trim()
+    if (!q) return
+    const isNum = /^\d+$/.test(q)
+    if (cat === 'room') {
+      let query = db.from('rooms').select('id, name, level, host:profiles!rooms_owner_fkey(avatar_url)').limit(8)
+      query = isNum ? query.eq('id', +q) : query.ilike('name', `%${q}%`)
+      const { data, error } = await query
+      if (error) return say(error.message)
+      setResults(
+        (data || []).map(r => ({
+          id: String(r.id),
+          uid: r.id,
+          name: r.name,
+          avatar_url: r.host?.avatar_url || '',
+          level: r.level || 1,
+        }))
+      )
+    } else {
+      let query = db.from('profiles').select('id, uid, name, avatar_url, level, coins').limit(8)
+      query = isNum ? query.eq('uid', +q) : query.ilike('name', `%${q}%`)
+      const { data, error } = await query
+      if (error) return say(error.message)
+      setResults(
+        (data || []).map(p => ({
+          id: p.id,
+          uid: p.uid,
+          name: p.name,
+          avatar_url: p.avatar_url || '',
+          level: p.level || 1,
+          coins: p.coins || 0,
+        }))
+      )
+    }
+  }
+
+  const saveEntries = async nextEntries => {
+    setSaving(true)
+    const clean = nextEntries
+      .slice(0, 20)
+      .map((item, idx) => ({ ...item, rank: idx + 1 }))
+    await rpc('set_setting', { p_key: boardKey, p_value: JSON.stringify(clean) })
+    // Also sync legacy monthly_leaders RPC for Rank #1 monthly badges
+    if (period === 'monthly' && ['gifter', 'charm', 'recharger'].includes(cat)) {
+      const legacyCat = cat === 'recharger' ? 'seller' : cat === 'charm' ? 'vip' : 'gifter'
+      const topUid = clean[0]?.uid ? Number(clean[0].uid) : null
+      await db.rpc('set_leader', { p_cat: legacyCat, p_uid: topUid })
+    }
+    setEntries(clean)
+    setSaving(false)
+    say('Done')
+  }
+
+  const placePicked = async () => {
+    if (!picked) return
+    const targetIdx = Math.max(0, Math.min(19, (parseInt(rankInput, 10) || 1) - 1))
+    const newItem = {
+      id: picked.id,
+      uid: picked.uid,
+      name: picked.name,
+      avatar_url: picked.avatar_url || '',
+      level: picked.level || 1,
+      score: scoreInput.trim() || `Lv.${picked.level || 1}`,
+    }
+    const filtered = entries.filter(e => String(e.uid) !== String(picked.uid))
+    filtered.splice(Math.min(targetIdx, filtered.length), 0, newItem)
+    await saveEntries(filtered)
+    setPicked(null)
+    setScoreInput('')
+    setRankInput(String(Math.min(20, filtered.length + 1)))
+  }
+
+  const moveEntry = async (idx, dir) => {
+    const swap = idx + dir
+    if (swap < 0 || swap >= entries.length) return
+    const next = [...entries]
+    const tmp = next[idx]
+    next[idx] = next[swap]
+    next[swap] = tmp
+    await saveEntries(next)
+  }
+
+  const removeEntry = async idx => {
+    const next = entries.filter((_, i) => i !== idx)
+    await saveEntries(next)
+  }
+
   return (
-    <div className="ms-glass mx-auto max-w-lg space-y-4 p-5">
-      <h2 className="font-display text-lg font-bold text-[#2b1f3d]">Monthly Leaders</h2>
-      <div className="flex gap-2">
-        <input
-          className="field"
-          placeholder="Month label"
-          onChange={e => set({ ...v, label: e.target.value })}
-        />
-        <button
-          className="btn-gold-sm min-h-[46px] shrink-0 px-4"
-          onClick={() => rpc('set_setting', { p_key: `label:${month}`, p_value: v.label || '' })}
-        >
-          Save
-        </button>
-      </div>
-      <div className="space-y-2.5 border-t border-[#efe5fa] pt-3">
-        {[
-          ['gifter', 'Top Gifter'],
-          ['seller', 'Top Coin Seller'],
-          ['vip', 'Top VIP Player'],
-        ].map(([c, l]) => (
-          <div key={c} className="flex gap-2">
-            <input
-              className="field"
-              placeholder={`${l} UID (empty clears)`}
-              onChange={e => set({ ...v, [c]: e.target.value })}
-            />
+    <div className="mx-auto max-w-2xl space-y-4">
+      <div className="ms-glass space-y-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-[#f59e0b]" />
+            <h2 className="font-display text-lg font-bold text-[#2b1f3d]">
+              Leaderboard Control Studio
+            </h2>
+          </div>
+          <div className="flex items-center gap-1 rounded-full bg-[#f4ecfc] p-1">
+            {['weekly', 'monthly'].map(p => (
+              <button
+                key={p}
+                onClick={() => setPeriod(p)}
+                className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-bold capitalize transition-all ${
+                  period === p ? 'bg-[#ec4899] text-white shadow' : 'text-[#6e6082]'
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Category Selector */}
+        <div className="flex flex-wrap gap-1.5">
+          {cats.map(([k, l]) => (
             <button
-              className="btn-sm min-h-[46px] shrink-0 px-4"
-              onClick={() => rpc('set_leader', { p_cat: c, p_uid: v[c] ? +v[c] : null })}
+              key={k}
+              onClick={() => setCat(k)}
+              className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all ${
+                cat === k
+                  ? 'border-[#f59e0b] bg-gradient-to-r from-[#fef08a] to-[#f59e0b] text-[#311600] shadow-sm'
+                  : 'border-[#eadbf9] bg-white text-[#6e6082] hover:border-[#f9a8d4]'
+              }`}
             >
-              Save
+              {l}
+            </button>
+          ))}
+        </div>
+
+        {/* Season / Month Label */}
+        <div className="flex gap-2 border-t border-[#efe5fa] pt-3">
+          <input
+            className="field"
+            placeholder="Season / Month label (e.g. December Royal Cup)"
+            value={label}
+            onChange={e => setLabel(e.target.value)}
+          />
+          <button
+            className="btn-gold-sm min-h-[44px] shrink-0 px-4"
+            onClick={() => rpc('set_setting', { p_key: `label:${month}`, p_value: label.trim() })}
+          >
+            Save Label
+          </button>
+        </div>
+      </div>
+
+      {/* Add / Place Anyone on the Leaderboard */}
+      <div className="ms-glass space-y-3.5 p-5">
+        <h3 className="font-display text-base font-bold text-[#2b1f3d]">
+          Place {cat === 'room' ? 'Room' : 'User'} on {period.toUpperCase()} · {cat.toUpperCase()}
+        </h3>
+        <form onSubmit={doSearch} className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9c8cb3]" />
+            <input
+              className="field pl-10"
+              placeholder={cat === 'room' ? 'Search room ID or name...' : 'Search user UID or name...'}
+              value={searchQ}
+              onChange={e => setSearchQ(e.target.value)}
+            />
+          </div>
+          <button type="submit" className="btn-sm min-h-[44px] shrink-0 px-4">
+            Find
+          </button>
+        </form>
+
+        {results.length > 0 && (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {results.map(r => {
+              const active = picked && String(picked.uid) === String(r.uid)
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    setPicked(r)
+                    setScoreInput(`Lv.${r.level || 1}`)
+                  }}
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-2xl border p-2.5 text-left transition-all ${
+                    active
+                      ? 'border-[#ec4899] bg-[#fdf2f8] shadow-sm'
+                      : 'border-[#efe5fa] bg-white hover:border-[#f9a8d4]'
+                  }`}
+                >
+                  <img
+                    src={r.avatar_url || '/logo.png'}
+                    alt={r.name}
+                    className="h-10 w-10 shrink-0 rounded-full object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-display text-sm font-bold text-[#2b1f3d]">{r.name}</p>
+                    <p className="font-mono text-[11px] text-[#6e6082]">
+                      ID: {r.uid} · Lv.{r.level || 1}
+                    </p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {picked && (
+          <div className="space-y-2.5 rounded-2xl border border-[#f9a8d4] bg-[#fdf2f8] p-3.5">
+            <p className="text-xs font-bold text-[#be185d]">
+              Selected: {picked.name} (ID: {picked.uid})
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1">
+                <span className="text-[11px] font-bold text-[#6e6082]">Rank (#1 – #20)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  className="field bg-white font-mono"
+                  value={rankInput}
+                  onChange={e => setRankInput(e.target.value)}
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] font-bold text-[#6e6082]">Display Score</span>
+                <input
+                  className="field bg-white"
+                  placeholder="e.g. 50M or Lv.90"
+                  value={scoreInput}
+                  onChange={e => setScoreInput(e.target.value)}
+                />
+              </label>
+            </div>
+            <button className="btn" disabled={saving} onClick={placePicked}>
+              <Plus className="h-4 w-4" />
+              {saving ? 'Saving…' : `Place at Rank #${rankInput || 1}`}
             </button>
           </div>
-        ))}
+        )}
+      </div>
+
+      {/* Pinned Leaderboard Entries List */}
+      <div className="ms-glass space-y-3 p-5">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display text-base font-bold text-[#2b1f3d]">
+            Admin Pinned Order ({entries.length})
+          </h3>
+          {entries.length > 0 && !confirmClear && (
+            <button
+              className="btn-danger min-h-[34px] px-3 py-1 text-xs"
+              onClick={() => setConfirmClear(true)}
+            >
+              Clear All
+            </button>
+          )}
+          {confirmClear && (
+            <div className="flex items-center gap-1.5">
+              <button className="btn-sm min-h-[32px]" onClick={() => setConfirmClear(false)}>
+                Cancel
+              </button>
+              <button
+                className="inline-flex min-h-[32px] cursor-pointer items-center rounded-full bg-rose-600 px-3 text-xs font-bold text-white"
+                onClick={async () => {
+                  setConfirmClear(false)
+                  await saveEntries([])
+                }}
+              >
+                Confirm Clear
+              </button>
+            </div>
+          )}
+        </div>
+
+        {loading ? (
+          <div className="ms-skeleton h-20 w-full" />
+        ) : entries.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-[#dcc9f2] bg-[#faf5ff] p-4 text-center text-xs font-medium text-[#6e6082]">
+            No custom rankings pinned yet — Leaderboard is showing live automatic rankings.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {entries.map((item, idx) => (
+              <div
+                key={`${item.uid}-${idx}`}
+                className="flex items-center gap-2.5 rounded-2xl border border-[#efe5fa] bg-white p-2.5 shadow-sm"
+              >
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#fef08a] to-[#f59e0b] font-mono text-xs font-extrabold text-[#311600]">
+                  #{idx + 1}
+                </span>
+                <img
+                  src={item.avatar_url || '/logo.png'}
+                  alt={item.name}
+                  className="h-10 w-10 shrink-0 rounded-full object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-sm font-bold text-[#2b1f3d]">{item.name}</p>
+                  <p className="truncate font-mono text-[11px] text-[#6e6082]">
+                    ID: {item.uid} · <span className="font-bold text-[#db2777]">{item.score}</span>
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    aria-label="Move up"
+                    disabled={idx === 0 || saving}
+                    onClick={() => moveEntry(idx, -1)}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#3f2c5c] disabled:opacity-35"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    aria-label="Move down"
+                    disabled={idx === entries.length - 1 || saving}
+                    onClick={() => moveEntry(idx, 1)}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#3f2c5c] disabled:opacity-35"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    aria-label="Remove from leaderboard"
+                    disabled={saving}
+                    onClick={() => removeEntry(idx)}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-rose-50 text-rose-600 disabled:opacity-35"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

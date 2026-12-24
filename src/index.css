@@ -285,6 +285,54 @@
   50% { opacity: 1; transform: scale(1.06); }
 }
 
+@keyframes ms-speak-ripple {
+  0% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+  70% {
+    opacity: 0.35;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.75);
+  }
+}
+
+@keyframes ms-eq-bounce {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+.ms-speak-wave,
+.ms-speak-wave-2 {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  pointer-events: none;
+  border: 2.5px solid #34d399;
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.75), inset 0 0 10px rgba(34, 211, 238, 0.45);
+  animation: ms-speak-ripple 1.25s cubic-bezier(0.2, 0.72, 0.3, 1) infinite;
+}
+
+.ms-speak-wave-2 {
+  border-color: #22d3ee;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.65);
+  animation-delay: 0.62s;
+}
+
+.ms-eq-bar {
+  width: 2.5px;
+  height: 10px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, #a7f3d0 0%, #10b981 100%);
+  transform-origin: center bottom;
+  animation: ms-eq-bounce 0.68s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
