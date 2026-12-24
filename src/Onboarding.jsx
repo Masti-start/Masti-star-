@@ -159,12 +159,17 @@ export default function Onboarding({ done }) {
           </label>
 
           {localStorage.getItem('ref') ? (
-            <div className="flex items-center gap-2 rounded-2xl border border-[#f9a8d4] bg-[#fdf2f8] px-4 py-3 text-sm font-bold text-[#be185d]">
-              <Gift className="h-4 w-4 shrink-0 text-[#ec4899]" />
-              <span>Referral applied: {f.ref}</span>
+            <div className="flex items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">
+              <Gift className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>Referral applied: {f.ref} (+3M bonus coins!)</span>
             </div>
           ) : (
-            <input {...bind('ref')} placeholder="Referral code (optional)" />
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-[#6e6082]">
+                Referral Code (Optional · Get 3M Bonus Coins!)
+              </label>
+              <input {...bind('ref')} placeholder="Enter friend's 6-digit invite code" />
+            </div>
           )}
         </div>
 

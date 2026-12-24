@@ -44,6 +44,7 @@ import {
   Wallet3D,
 } from './GameIcons'
 import { ChromaVideo, Frame, Overlay, url, useAssetsVersion } from './media'
+import { emitCoinAnim } from './CoinFX'
 import { BADGES } from './assets'
 
 export async function upload(file) {
@@ -132,8 +133,36 @@ export default function Profile({
   const [commentPostId, setCommentPostId] = useState()
   const [commentText, setCommentText] = useState('')
   const [myRoom, setMyRoom] = useState(null)
+  const [refs, setRefs] = useState([])
+  const [refInput, setRefInput] = useState('')
+  const [refBusy, setRefBusy] = useState(false)
 
   const own = me.id === id
+
+  const loadRefs = () => {
+    if (!own || !isHub) return
+    db.from('referrals')
+      .select('id, code, referrer_reward, referred_id, created_at, friend:profiles!referrals_referred_id_fkey(name, uid)')
+      .eq('referrer_id', me.id)
+      .order('id', { ascending: false })
+      .then(({ data }) => setRefs(data || []), () => {})
+  }
+
+  const claimRefCode = async () => {
+    if (!refInput.trim() || refBusy) return
+    setRefBusy(true)
+    setMsg('')
+    const { error } = await db.rpc('claim_referral', { p_code: refInput.trim() })
+    setRefBusy(false)
+    if (error) {
+      setMsg(error.message)
+    } else {
+      setRefInput('')
+      setMsg('Referral applied! +3M bonus coins added!')
+      emitCoinAnim({ delta: 3000000, label: 'Referral Bonus' })
+      done?.()
+    }
+  }
 
   const loadMyRoom = () => {
     if (!own || !isHub) return
@@ -148,6 +177,7 @@ export default function Profile({
 
   useEffect(() => {
     loadMyRoom()
+    loadRefs()
     if (!own || !isHub) return
     const syncRoom = () => loadMyRoom()
     window.addEventListener('ms-room-changed', syncRoom)
@@ -502,6 +532,84 @@ export default function Profile({
                 </span>
               </button>
             ))}
+          </div>
+
+          {/* Referral Code & Rewards Card (You get 10M · Friend gets 3M!) */}
+          <div className="space-y-3 rounded-[26px] border border-amber-300/45 bg-black p-4 text-white shadow-lg">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <p className="font-display text-sm font-bold text-[#fde68a]">Invite & Earn Coins</p>
+                <p className="text-[11px] font-medium text-white/70">
+                  You get <strong className="text-emerald-300">10M</strong> · Friend gets{' '}
+                  <strong className="text-[#fde047]">3M</strong>
+                </p>
+              </div>
+              <span className="rounded-full border border-amber-300/50 bg-amber-400/15 px-3 py-1 font-mono text-sm font-extrabold text-[#fde047] tabular-nums">
+                {p.uid}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => {
+                  navigator.clipboard?.writeText(String(p.uid))
+                  setMsg('Referral code copied!')
+                }}
+                className="btn-gold-sm justify-center min-h-[38px]"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                Copy Code
+              </button>
+              <button
+                onClick={() => {
+                  navigator.clipboard?.writeText(`${location.origin}/?ref=${p.uid}`)
+                  setMsg('Invite link copied!')
+                }}
+                className="btn-mint-sm justify-center min-h-[38px]"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Copy Link
+              </button>
+            </div>
+
+            {/* One-time Referral Code Redeem */}
+            <div className="flex gap-2">
+              <input
+                className="min-h-[38px] flex-1 rounded-full border border-white/20 bg-white/10 px-3.5 font-mono text-xs text-white placeholder:text-white/50 focus:border-amber-300 focus:outline-none"
+                placeholder="Enter friend's code for +3M"
+                value={refInput}
+                onChange={e => setRefInput(e.target.value)}
+              />
+              <button
+                disabled={!refInput.trim() || refBusy}
+                onClick={claimRefCode}
+                className="shrink-0 cursor-pointer rounded-full bg-gradient-to-r from-[#f472b6] to-[#ec4899] px-4 text-xs font-bold text-white disabled:opacity-40"
+              >
+                {refBusy ? '…' : 'Apply'}
+              </button>
+            </div>
+
+            {/* Referral Success History */}
+            {refs.length > 0 && (
+              <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+                <p className="text-[11px] font-bold text-emerald-300">
+                  Successful Referrals ({refs.length})
+                </p>
+                {refs.slice(0, 6).map(r => (
+                  <div
+                    key={r.id}
+                    className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-1.5 text-xs"
+                  >
+                    <span className="truncate font-bold text-white">
+                      {r.friend?.name || 'Friend'}
+                    </span>
+                    <span className="shrink-0 font-mono text-[11px] font-bold text-[#fde047]">
+                      Success · +10M
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Settings Quick Drawer (includes Microphone Permission recovery!) */}

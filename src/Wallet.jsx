@@ -17,6 +17,7 @@ import { db } from './supabase'
 import { url } from './media'
 import { Unlocks } from './social'
 import { PinkCoinStack3D, Wallet3D } from './GameIcons'
+import { emitCoinAnim, fmtCoins } from './CoinFX'
 
 const PACKS = [
   ['top_99', '₹99', '1.5M'],
@@ -131,6 +132,9 @@ export default function Wallet({ me, done, initialTab = 'VIP', onOpenDaily }) {
   const rpc = async (name, args) => {
     const { error } = await db.rpc(name, args)
     setMsg(error?.message || 'Done')
+    if (!error && name === 'claim') {
+      emitCoinAnim({ delta: args?.p_what === 'daily' ? 500000 : 100000, label: 'Claimed!' })
+    }
     refresh()
   }
 
@@ -181,7 +185,7 @@ export default function Wallet({ me, done, initialTab = 'VIP', onOpenDaily }) {
 
       {/* Section Tabs */}
       <div className="ms-tabs">
-        {['VIP', 'Top-up', 'Partner', 'Assets', 'Help'].map(t => (
+        {['VIP', 'Top-up', 'History', 'Partner', 'Assets', 'Help'].map(t => (
           <button
             key={t}
             className={`ms-tab ${tab === t ? 'ms-tab-active' : ''}`}
@@ -354,11 +358,99 @@ export default function Wallet({ me, done, initialTab = 'VIP', onOpenDaily }) {
         </div>
       )}
 
+      {tab === 'History' && <TxHistory me={me} />}
       {tab === 'Help' && <Help me={me} />}
       <p role="alert" className={msg === 'Done' ? 'ms-status' : 'ms-alert'}>
         {msg}
       </p>
     </section>
+  )
+}
+
+function TxHistory({ me }) {
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    setLoading(true)
+    db.from('transactions')
+      .select('*')
+      .eq('user_id', me.id)
+      .order('id', { ascending: false })
+      .limit(80)
+      .then(({ data }) => {
+        setRows(data || [])
+        setLoading(false)
+      })
+  }, [me.id])
+
+  const received = rows.filter(r => Number(r.amount) > 0).reduce((s, r) => s + Number(r.amount), 0)
+  const spent = rows.filter(r => Number(r.amount) < 0).reduce((s, r) => s + Math.abs(Number(r.amount)), 0)
+
+  return (
+    <div className="ms-glass space-y-3 p-4 anim-fade-in">
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-center">
+          <p className="text-[11px] font-semibold text-emerald-700">Received</p>
+          <p className="font-display text-lg font-bold text-emerald-800 tabular-nums">
+            +{fmtCoins(received)}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3 text-center">
+          <p className="text-[11px] font-semibold text-rose-700">Spent</p>
+          <p className="font-display text-lg font-bold text-rose-800 tabular-nums">
+            -{fmtCoins(spent)}
+          </p>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="space-y-2 py-4">
+          <div className="ms-skeleton h-12 w-full" />
+          <div className="ms-skeleton h-12 w-full" />
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="py-8 text-center text-xs font-semibold text-[#8c7ba3]">
+          No coin transactions yet. Send a gift, claim daily coins, or play a game!
+        </p>
+      ) : (
+        <div className="max-h-[52dvh] divide-y divide-[#f2e8fc] overflow-y-auto pr-1 no-scrollbar">
+          {rows.map(tx => {
+            const amt = Number(tx.amount || 0)
+            const gain = amt >= 0
+            return (
+              <div key={tx.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                      gain ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+                    }`}
+                  >
+                    <Coins className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold capitalize text-[#2b1f3d]">
+                      {tx.reason}
+                    </p>
+                    <p className="text-[10px] font-medium text-[#8c7ba3]">
+                      {tx.created_at ? new Date(tx.created_at).toLocaleString('en-IN') : ''}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 font-mono text-sm font-extrabold tabular-nums ${
+                    gain ? 'text-emerald-600' : 'text-rose-600'
+                  }`}
+                >
+                  {gain ? '+' : ''}
+                  {fmtCoins(amt)}
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
   )
 }
 

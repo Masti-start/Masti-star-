@@ -332,6 +332,39 @@
   animation: ms-eq-bounce 0.68s ease-in-out infinite;
 }
 
+@keyframes ms-coin-up {
+  0% { opacity: 0; transform: translateY(0) scale(0.7); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-280px) scale(1.15); }
+}
+
+@keyframes ms-coin-down {
+  0% { opacity: 0; transform: translateY(0) scale(0.95); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(250px) scale(0.75); }
+}
+
+@keyframes ms-bar-shrink {
+  from { width: 100%; }
+  to { width: 0%; }
+}
+
+.ms-coin-fly-up {
+  animation: ms-coin-up 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ms-coin-fly-down {
+  animation: ms-coin-down 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ms-shrink-4s {
+  animation: ms-bar-shrink 4s linear forwards;
+}
+
+.ms-shrink-5s {
+  animation: ms-bar-shrink 5s linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -26,6 +26,9 @@ export default function Rooms({
   me,
   jump,
   chat,
+  incomingInvite,
+  onClearInvite,
+  onBalanceChange,
   createOpen,
   setCreateOpen,
   searchOpen,
@@ -241,6 +244,9 @@ export default function Rooms({
       <Room
         me={me}
         themeFx={themeFx}
+        incomingInvite={incomingInvite}
+        onClearInvite={onClearInvite}
+        onBalanceChange={onBalanceChange}
         {...open}
         exit={() => {
           setOpen(undefined)

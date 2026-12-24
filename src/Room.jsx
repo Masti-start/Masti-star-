@@ -7,6 +7,7 @@ import {
   Gamepad2,
   Gift,
   LayoutGrid,
+  Lock,
   LogOut,
   MessageCircle,
   Mic,
@@ -36,6 +37,7 @@ import MicPermissionPanel from './MicPermission'
 import { RoomChat } from './social'
 import { GAME_ASSETS } from './gameAssets'
 import { LevelBadge, RoomGift3D } from './GameIcons'
+import { GoldBalancePill, emitCoinAnim } from './CoinFX'
 import { ChromaVideo, GIFTS, GIFT_META, clip, Overlay, Frame, url, useAssetsVersion } from './media'
 
 const ROCKET_REWARDS = ['100K', '200K', '300K', '500K', '5M']
@@ -318,7 +320,16 @@ function GiftThumb({ amount }) {
   )
 }
 
-export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
+export default function Room({
+  me,
+  id,
+  seat: autoSeat,
+  exit,
+  themeFx,
+  incomingInvite,
+  onClearInvite,
+  onBalanceChange,
+}) {
   const [room, setRoom] = useState()
   const [list, setList] = useState([])
   const [talk, setTalk] = useState([])
@@ -351,6 +362,10 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
   const lastGiftEventAtRef = useRef(0)
 
   useEffect(() => {
+    if (incomingInvite) setGamesOpen(true)
+  }, [incomingInvite])
+
+  useEffect(() => {
     micMutedRef.current = micMuted
     if (micMuted) setSelfTalk(false)
   }, [micMuted])
@@ -380,8 +395,12 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
   }
 
   // Instant 0ms optimistic seat switching + non-blocking background LiveKit permission sync
-  const act = async (action, seat, target) => {
+  const act = async (action, seat, target, roomOwnerId = room?.owner) => {
     if (action === 'seat') {
+      if (seat === 1 && roomOwnerId && roomOwnerId !== me.id) {
+        setMsg('Seat 1 is reserved for the room host only')
+        return
+      }
       if (seatBusyRef.current) return
       seatBusyRef.current = true
       setMsg('')
@@ -575,10 +594,11 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
       const { roomData, members } = await load()
       if (autoSeat) {
         const maxSeats = roomData?.level >= 5 ? 15 : roomData?.level >= 4 ? 13 : 10
-        const free = Array.from({ length: maxSeats }, (_, i) => i + 1).find(
-          n => !members.some(m => m.seat === n)
-        )
-        if (free) act('seat', free)
+        const startSeat = roomData?.owner === me.id ? 1 : 2
+        const free = Array.from({ length: maxSeats }, (_, i) => i + 1)
+          .filter(n => n >= startSeat)
+          .find(n => !members.some(m => m.seat === n))
+        if (free) act('seat', free, undefined, roomData?.owner)
       }
       const { data, error } = await sync()
       if (error || !data?.url || !data?.token) return setMsg('Voice is not available right now')
@@ -645,6 +665,8 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
     } else {
       const sentAmt = +giftAmount
       const sentAt = Date.now()
+      emitCoinAnim({ delta: -sentAmt, label: `Gift to ${selectedRecipient.p?.name || 'user'}` })
+      onBalanceChange?.()
       setStatus(`Sent ${GIFTS[giftAmount]} gift to ${selectedRecipient.p?.name || 'user'}`)
       setTimeout(() => setStatus(''), 2500)
       setGiftOpen(false)
@@ -789,7 +811,10 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
           </div>
         </div>
 
-        {/* Second Row: Trophy Score + Rocket Progress Badge (self-ticking!) */}
+        {/* Second Row: Gold Balance + Trophy Score + Rocket Progress Badge */}
+        <div className="mx-auto mt-1.5 flex max-w-2xl items-center justify-end px-1">
+          <GoldBalancePill dark coins={me.coins} onClick={onBalanceChange} />
+        </div>
         <RocketStatsRow
           rocketEnds={room.rocket_ends}
           rocketLevel={room.rocket_level}
@@ -813,16 +838,23 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
           ) : (
             <button
               onClick={() => act('seat', 1)}
-              className="flex cursor-pointer flex-col items-center gap-1.5 transition-transform active:scale-95"
+              className="relative flex cursor-pointer flex-col items-center gap-1.5 transition-transform active:scale-95"
             >
-              <span className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-[#facc15]/80 bg-black shadow-[0_0_22px_rgba(250,204,21,0.3)]">
+              <span className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 border-[#facc15]/80 bg-black shadow-[0_0_22px_rgba(250,204,21,0.3)]">
                 <img
                   src={GAME_ASSETS.royalSeat}
                   alt="Host seat"
                   className="h-full w-full object-contain mix-blend-screen"
                 />
+                {!owner && (
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-[#fde047]">
+                    <Lock className="h-6 w-6" />
+                  </span>
+                )}
               </span>
-              <span className="text-xs font-bold text-[#fde047]">Host</span>
+              <span className="text-xs font-bold text-[#fde047]">
+                {owner ? 'Host Seat' : 'Host Only'}
+              </span>
             </button>
           )}
         </div>
@@ -1319,21 +1351,36 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
         </div>
       )}
 
-      {/* Play Mini-Games Sheet inside Room */}
+      {/* Play Mini-Games Sheet inside Room (Voice stays connected!) */}
       {gamesOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-2 backdrop-blur-sm sm:items-center anim-fade-in">
-          <div className="ms-glass-strong max-h-[88dvh] w-full max-w-lg overflow-y-auto p-4 anim-sheet-up">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-2 backdrop-blur-sm sm:items-center anim-fade-in">
+          <div className="ms-glass-strong max-h-[90dvh] w-full max-w-lg overflow-y-auto p-4 anim-sheet-up">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-display text-lg font-bold text-[#2b1f3d]">Games World</h3>
+              <div>
+                <h3 className="font-display text-lg font-bold text-[#2b1f3d]">Games World</h3>
+                <p className="text-[11px] font-semibold text-emerald-600">
+                  Room voice stays live while you play
+                </p>
+              </div>
               <button
                 aria-label="Close games"
-                onClick={() => setGamesOpen(false)}
+                onClick={() => {
+                  setGamesOpen(false)
+                  onClearInvite?.()
+                }}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <Games />
+            <Games
+              me={me}
+              roomId={id}
+              roomMembers={list}
+              incomingInvite={incomingInvite}
+              onClearInvite={onClearInvite}
+              onBalanceChange={onBalanceChange}
+            />
           </div>
         </div>
       )}

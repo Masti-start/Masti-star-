@@ -37,6 +37,8 @@ import Rooms from './Rooms'
 import Wallet from './Wallet'
 import Profile, { upload } from './Profile'
 import { Banner, WorldChat, Leaders } from './social'
+import { CoinBurstOverlay, GoldBalancePill, emitCoinAnim } from './CoinFX'
+import LivePopups from './LivePopups'
 
 function DailyRewardModal({ onClose, done }) {
   const [busy, setBusy] = useState(false)
@@ -53,6 +55,7 @@ function DailyRewardModal({ onClose, done }) {
     } else {
       setClaimed(true)
       setMsg('Daily 500,000 coins claimed!')
+      emitCoinAnim({ delta: 500000, label: 'Daily Reward' })
       done?.()
     }
   }
@@ -149,6 +152,7 @@ export default function Home({ me, done }) {
   const [dailyOpen, setDailyOpen] = useState(false)
   const [inRoom, setInRoom] = useState(false)
   const [notifCount, setNotifCount] = useState(0)
+  const [incomingInvite, setIncomingInvite] = useState(null)
   const [themeFx, setThemeFx] = useState(() => localStorage.getItem('ms_theme_fx') === '1')
 
   useEffect(() => {
@@ -205,6 +209,14 @@ export default function Home({ me, done }) {
 
       {/* Real-time rocket & room invite floating banners */}
       <Banner me={me} join={join} />
+      <CoinBurstOverlay />
+      <LivePopups
+        me={me}
+        onAcceptGameInvite={inv => {
+          setIncomingInvite(inv)
+          if (!inRoom) setPage('Game')
+        }}
+      />
 
       <div className="relative z-10 flex min-h-dvh flex-col">
         {/* Top Bar (Home uses Mine | Popular | Discover with Search & Create Room icons!) */}
@@ -250,16 +262,19 @@ export default function Home({ me, done }) {
                     })}
                   </nav>
 
-                  <button
-                    aria-label="Create Room"
-                    onClick={() => {
-                      setTab('Popular')
-                      setCreateOpen(true)
-                    }}
-                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#ccfbf1] to-[#fce7f3] text-[#db2777] shadow-sm transition-transform hover:scale-105 active:scale-95"
-                  >
-                    <Plus className="h-5 w-5 stroke-[2.6]" />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <GoldBalancePill coins={me.coins} onClick={() => openWallet('History')} />
+                    <button
+                      aria-label="Create Room"
+                      onClick={() => {
+                        setTab('Popular')
+                        setCreateOpen(true)
+                      }}
+                      className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-[#ccfbf1] to-[#fce7f3] text-[#db2777] shadow-sm transition-transform hover:scale-105 active:scale-95"
+                    >
+                      <Plus className="h-5 w-5 stroke-[2.6]" />
+                    </button>
+                  </div>
                 </>
               ) : page === 'Profile' ? (
                 <div className="h-2 w-full" />
@@ -317,7 +332,12 @@ export default function Home({ me, done }) {
             {!inRoom && tab === 'Discover' && (
               <div className="space-y-4">
                 <Stories onAdd={() => setPage('Story')} />
-                <Games />
+                <Games
+                  me={me}
+                  incomingInvite={incomingInvite}
+                  onClearInvite={() => setIncomingInvite(null)}
+                  onBalanceChange={done}
+                />
               </div>
             )}
 
@@ -326,6 +346,9 @@ export default function Home({ me, done }) {
                 me={me}
                 jump={jump}
                 chat={chat}
+                incomingInvite={incomingInvite}
+                onClearInvite={() => setIncomingInvite(null)}
+                onBalanceChange={done}
                 createOpen={createOpen}
                 setCreateOpen={setCreateOpen}
                 searchOpen={searchOpen}
@@ -414,7 +437,12 @@ export default function Home({ me, done }) {
           {/* GAMES WORLD */}
           {!inRoom && page === 'Game' && (
             <div className="anim-fade-up">
-              <Games />
+              <Games
+                me={me}
+                incomingInvite={incomingInvite}
+                onClearInvite={() => setIncomingInvite(null)}
+                onBalanceChange={done}
+              />
             </div>
           )}
 
