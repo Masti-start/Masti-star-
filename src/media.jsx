@@ -154,7 +154,7 @@ export const ChromaVideo = memo(function ChromaVideo({
               }
             }
             if (foundAny && maxDist > probeSize * 0.14) {
-              const fullHalf = (maxDist / pScale) * 1.06
+              const fullHalf = (maxDist / pScale) * 1.12
               const minAllowed = Math.min(vw, vh) * 0.28
               const clamped = Math.max(minAllowed, Math.min(Math.max(vw, vh) * 0.5, fullHalf))
               if (clamped > cropHalfPx) cropHalfPx = clamped
@@ -305,11 +305,11 @@ export const ChromaVideo = memo(function ChromaVideo({
   )
 })
 
-// Giant outward-bursting frame container: defaults to 195% size centered on the avatar
-// so wings, crowns, halos, and particles spread proudly outside the circle!
+// Proportionally sized frame container: defaults to 144% centered on the avatar
+// so the ring hugs the profile circle cleanly and wings/crowns peek out nicely.
 export const Frame = memo(function Frame({
   badge,
-  sizeClass = 'h-[195%] w-[195%]',
+  sizeClass = 'h-[144%] w-[144%]',
   className = '',
   dark = false,
 }) {

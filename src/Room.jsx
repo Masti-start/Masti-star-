@@ -79,7 +79,7 @@ const SeatAvatar = memo(function SeatAvatar({ m, speaking, size = 'md', label, o
         <Frame
           dark
           badge={m.p?.equipped_frame}
-          sizeClass={size === 'lg' ? 'h-[210%] w-[210%]' : 'h-[198%] w-[198%]'}
+          sizeClass={size === 'lg' ? 'h-[148%] w-[148%]' : 'h-[142%] w-[142%]'}
         />
         {size === 'lg' && (
           <span className="absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-b from-[#fde047] to-[#d97706] text-[#2c1200] shadow ring-2 ring-[#06040b]">
@@ -325,6 +325,9 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
   const audio = useRef(null)
   const offRef = useRef(false)
 
+  const handlePickMember = useCallback(m => setPick(m), [])
+  const openRocketSheet = useCallback(() => setRocketOpen(true), [])
+
   const sync = target => db.functions.invoke('livekit-token', { body: { room: id, target } })
 
   const load = async () => {
@@ -536,9 +539,6 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
     }
   }
 
-  const handlePickMember = useCallback(m => setPick(m), [])
-  const openRocketSheet = useCallback(() => setRocketOpen(true), [])
-
   const seatOne = list.find(x => x.seat === 1)
   const heroMember = seatOne || hostMember
   const gridSeatNumbers = Array.from({ length: seats }, (_, i) => i + 1).filter(n => n > 1)
@@ -620,8 +620,8 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
 
       {/* Scrollable Dark Cosmic Stage Body */}
       <div className="relative z-20 mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-3 pt-4 pb-32 no-scrollbar">
-        {/* Centered Hero Host Seat (generous space so outward frames shine!) */}
-        <div className="flex flex-col items-center justify-center py-4 overflow-visible">
+        {/* Centered Hero Host Seat */}
+        <div className="flex flex-col items-center justify-center py-2.5 overflow-visible">
           {heroMember ? (
             <SeatAvatar
               m={heroMember}
@@ -648,7 +648,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
         </div>
 
         {/* 4-Column Royal Velvet Throne Seats (Click any seat to switch/sit!) */}
-        <div className="grid grid-cols-4 gap-x-2 gap-y-6 pt-3 pb-2 overflow-visible">
+        <div className="grid grid-cols-4 gap-x-2 gap-y-4 pt-2 pb-2 overflow-visible">
           {gridSeatNumbers.map(seatNo => {
             const m = list.find(x => x.seat === seatNo)
             return m ? (
@@ -708,7 +708,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
                     alt={m.p?.name || ''}
                     className="h-8 w-8 rounded-full border border-white/25 object-cover"
                   />
-                  <Frame dark badge={m.p?.equipped_frame} sizeClass="h-[190%] w-[190%]" />
+                  <Frame dark badge={m.p?.equipped_frame} sizeClass="h-[145%] w-[145%]" />
                 </button>
               ))}
           </div>
@@ -842,7 +842,7 @@ export default function Room({ me, id, seat: autoSeat, exit, themeFx }) {
                   alt=""
                   className="h-14 w-14 rounded-full border-2 border-amber-300 object-cover"
                 />
-                <Frame dark badge={pick.p?.equipped_frame} sizeClass="h-[205%] w-[205%]" />
+                <Frame dark badge={pick.p?.equipped_frame} sizeClass="h-[144%] w-[144%]" />
               </div>
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-display text-lg font-bold text-white">

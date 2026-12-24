@@ -229,7 +229,7 @@ export default function Profile({
                   alt={p.name}
                   className="h-20 w-20 rounded-full border-[3px] border-white object-cover shadow-md"
                 />
-                <Frame badge={frameBadge} sizeClass="h-[205%] w-[205%]" />
+                <Frame badge={frameBadge} sizeClass="h-[145%] w-[145%]" />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <h2 className="truncate font-display text-xl font-bold text-[#2b1f3d]">
@@ -388,7 +388,7 @@ export default function Profile({
               alt={p.name}
               className="relative z-0 h-24 w-24 rounded-full border-4 border-white object-cover shadow-lg"
             />
-            <Frame badge={frameBadge} sizeClass="h-[205%] w-[205%]" />
+            <Frame badge={frameBadge} sizeClass="h-[145%] w-[145%]" />
           </div>
 
           <div className="space-y-1.5">
