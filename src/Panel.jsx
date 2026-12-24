@@ -8,10 +8,12 @@ import {
   Headphones,
   LogOut,
   Megaphone,
+  Moon,
   Palette,
   Paperclip,
   Send,
   ShieldCheck,
+  Sun,
   Trash2,
   Trophy,
   Upload,
@@ -20,6 +22,7 @@ import {
 } from 'lucide-react'
 import { db } from './supabase'
 import { BADGES } from './assets'
+import { useTheme } from './theme'
 
 const CATS = [...BADGES.map(b => b[1]), 'Top 1', 'Coin Sellers', 'vip_99', 'vip_399', 'vip_999', 'Partner requests']
 const when = d => new Date(d).toLocaleString('en-IN')
@@ -29,6 +32,8 @@ export default function Panel({ me }) {
   const tabs = ['Users', 'Support', 'Reports', 'Pay', ...(admin ? ['Staff', 'Log', 'Partners', 'Leaders', 'Theme'] : [])]
   const [tab, setTab] = useState('Users')
   const [msg, setMsg] = useState('')
+  const [theme, toggleTheme] = useTheme()
+
   const rpc = async (name, args) => {
     const { data, error } = await db.rpc(name, args)
     setMsg(error ? error.message : data ? '' : 'Done')
@@ -37,32 +42,38 @@ export default function Panel({ me }) {
   const View = { Users, Support, Reports, Pay, Staff, Log, Partners, Leaders, Theme }[tab]
 
   return (
-    <div className="ms-stage">
-      <div className="ms-ambient">
-        <div className="anim-glow pointer-events-none absolute -top-24 right-1/4 h-80 w-80 rounded-full bg-violet-600/25 blur-[90px]" />
-        <div className="pointer-events-none absolute bottom-0 left-0 h-72 w-72 rounded-full bg-amber-500/12 blur-[90px]" />
-      </div>
-
+    <div className="ms-stage bg-white text-black dark:bg-black dark:text-white">
       <div className="relative z-10 flex min-h-dvh flex-col">
-        <header className="sticky top-0 z-30 border-b border-white/[0.09] bg-[#0c041b]/85 backdrop-blur-2xl">
-          <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-4 px-4">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#ffd452] to-[#f59e0b] text-[#1f0738] shadow-[0_6px_18px_-6px_rgba(255,197,46,0.65)]">
+        <header className="sticky top-0 z-30 border-b border-[#dbdbdb] bg-white/95 backdrop-blur-md dark:border-[#262626] dark:bg-black/95">
+          <div className="mx-auto flex h-14 max-w-4xl items-center justify-between gap-3 px-4">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0095f6] text-white">
                 <ShieldCheck className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <h1 className="truncate font-display text-lg font-extrabold text-white">
+                <h1 className="truncate text-[16px] font-semibold tracking-tight text-black dark:text-white">
                   {admin ? 'Admin Console' : 'Employee Console'}
                 </h1>
-                <p className="truncate text-xs text-slate-400">
+                <p className="truncate text-xs text-[#737373] dark:text-[#a8a8a8]">
                   Masti Star · {me.name}
                 </p>
               </div>
             </div>
-            <button className="btn-ghost shrink-0 px-3.5 text-xs" onClick={() => db.auth.signOut()}>
-              <LogOut className="h-4 w-4" />
-              Sign out
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                aria-label="Toggle theme"
+                title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                onClick={toggleTheme}
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#dbdbdb] bg-[#fafafa] text-black transition-colors hover:bg-[#efefef] dark:border-[#262626] dark:bg-[#121212] dark:text-white dark:hover:bg-[#1e1e1e]"
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              </button>
+              <button className="btn-ghost shrink-0 min-h-[36px] px-3 py-1.5 text-xs" onClick={() => db.auth.signOut()}>
+                <LogOut className="h-4 w-4" />
+                Sign out
+              </button>
+            </div>
           </div>
         </header>
 
@@ -125,8 +136,10 @@ function People({ cat, rpc }) {
             <UsersIcon className="h-6 w-6" />
           </div>
           <div>
-            <p className="font-display text-sm font-bold text-white">No users in {cat}</p>
-            <p className="mt-0.5 text-xs text-white/55">Try selecting a different category above</p>
+            <p className="text-sm font-semibold text-black dark:text-white">No users in {cat}</p>
+            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#a8a8a8]">
+              Try selecting a different category above
+            </p>
           </div>
         </div>
       )}
@@ -135,16 +148,20 @@ function People({ cat, rpc }) {
           <div key={r.id} className="ms-glass flex flex-col justify-between gap-3 p-4">
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
-                <p className="truncate font-display text-base font-bold text-white">{r.name}</p>
-                <span className="font-mono text-xs text-amber-200/90 tabular-nums">Lv {r.level}</span>
+                <p className="truncate text-[15px] font-semibold text-black dark:text-white">{r.name}</p>
+                <span className="rounded-md bg-[#efefef] px-2 py-0.5 font-mono text-xs font-medium text-[#737373] tabular-nums dark:bg-[#262626] dark:text-[#a8a8a8]">
+                  Lv {r.level}
+                </span>
               </div>
-              <p className="font-mono text-xs text-slate-400 tabular-nums">UID {r.uid}</p>
-              <p className="flex items-center gap-1.5 text-sm font-semibold text-[#ffd452] tabular-nums">
+              <p className="font-mono text-xs text-[#737373] tabular-nums dark:text-[#a8a8a8]">
+                UID {r.uid}
+              </p>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-600 tabular-nums dark:text-amber-400">
                 <Coins className="h-3.5 w-3.5" />
                 {Number(r.coins).toLocaleString('en-IN')} coins
               </p>
               {r.approved_by && (
-                <p className="text-xs text-slate-400">Approved by {r.approved_by}</p>
+                <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">Approved by {r.approved_by}</p>
               )}
             </div>
             {cat === 'Partner requests' && (
@@ -172,7 +189,7 @@ function Users({ rpc }) {
     <div className="space-y-4">
       <div className="ms-glass p-4">
         <label className="block space-y-1.5">
-          <span className="text-xs font-medium text-slate-300">Filter category</span>
+          <span className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">Filter category</span>
           <select className="field" value={cat} onChange={e => setCat(e.target.value)}>
             {CATS.map(c => (
               <option key={c}>{c}</option>
@@ -246,33 +263,33 @@ function Support({ me, say }) {
   return (
     <div className="grid gap-4 lg:grid-cols-5">
       <div className="ms-glass space-y-2 p-4 lg:col-span-2">
-        <h2 className="font-display text-sm font-bold text-white">Support Inbox</h2>
+        <h2 className="text-sm font-semibold text-black dark:text-white">Support Inbox</h2>
         {chats.length === 0 && (
           <div className="py-8 text-center">
             <div className="ms-empty-icon mx-auto mb-2 h-11 w-11">
               <Headphones className="h-5 w-5" />
             </div>
-            <p className="text-xs text-white/60">No support tickets yet</p>
+            <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">No support tickets yet</p>
           </div>
         )}
         {chats.map(c => (
           <button
             key={c.user_id}
-            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-all ${
+            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors ${
               who === c.user_id
-                ? 'border-[#ffc52e]/50 bg-[#ffc52e]/15 text-white'
-                : 'border-white/[0.08] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]'
+                ? 'border-[#0095f6]/50 bg-[#0095f6]/10 text-black dark:text-white'
+                : 'border-[#dbdbdb] bg-[#fafafa] text-black hover:bg-[#efefef] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white dark:hover:bg-[#222222]'
             }`}
             onClick={() => setWho(c.user_id)}
           >
             <div className="min-w-0">
               <p className="truncate font-semibold">{c.owner?.name || 'User'}</p>
-              <p className="font-mono text-[11px] text-slate-400 tabular-nums">
+              <p className="font-mono text-[11px] text-[#737373] tabular-nums dark:text-[#a8a8a8]">
                 UID {c.owner?.uid ?? '—'}
               </p>
             </div>
             {c.sender === c.user_id && (
-              <span className="shrink-0 text-[11px] font-semibold text-[#ffd452]">Waiting</span>
+              <span className="shrink-0 text-[11px] font-semibold text-[#0095f6]">Waiting</span>
             )}
           </button>
         ))}
@@ -287,15 +304,14 @@ function Support({ me, say }) {
                 .map(r => (
                   <div
                     key={r.id}
-                    className="rounded-xl border border-white/[0.07] bg-white/[0.05] px-3.5 py-2.5 text-sm text-slate-100"
+                    className="rounded-xl border border-[#dbdbdb] bg-[#fafafa] px-3.5 py-2.5 text-sm text-black dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white"
                   >
-                    <span className="font-display font-bold text-[#ffd452]">{r.name}:</span>{' '}
-                    {r.text}
+                    <span className="font-semibold text-[#0095f6]">{r.name}:</span> {r.text}
                     {r.src && (
                       <img
                         src={r.src}
                         alt="Attachment"
-                        className="mt-2 max-w-56 rounded-xl border border-white/10"
+                        className="mt-2 max-w-56 rounded-xl border border-[#dbdbdb] dark:border-[#262626]"
                       />
                     )}
                   </div>
@@ -308,10 +324,10 @@ function Support({ me, say }) {
               onChange={e => setText(e.target.value)}
             />
             <label className="ms-upload-zone">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.07] text-amber-300">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#efefef] text-[#0095f6] dark:bg-[#262626]">
                 <Paperclip className="h-4 w-4" />
               </span>
-              <span className="min-w-0 flex-1 truncate text-xs font-medium text-white/75">
+              <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
                 {file ? file.name : 'Attach image (optional)'}
               </span>
               <input
@@ -332,8 +348,10 @@ function Support({ me, say }) {
             <div className="ms-empty-icon mx-auto mb-3">
               <Headphones className="h-6 w-6" />
             </div>
-            <p className="font-display text-sm font-bold text-white">No ticket selected</p>
-            <p className="mt-0.5 text-xs text-white/55">Select a conversation to reply</p>
+            <p className="text-sm font-semibold text-black dark:text-white">No ticket selected</p>
+            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#a8a8a8]">
+              Select a conversation to reply
+            </p>
           </div>
         )}
       </div>
@@ -352,7 +370,7 @@ function BanControls({ uid, rpc }) {
   }
 
   return (
-    <div className="space-y-3 border-t border-white/[0.08] pt-3">
+    <div className="space-y-3 border-t border-[#dbdbdb] pt-3 dark:border-[#262626]">
       <input type="date" className="field" value={date} onChange={e => setDate(e.target.value)} />
       <div className="flex flex-wrap gap-2">
         <button
@@ -376,7 +394,7 @@ function BanControls({ uid, rpc }) {
         </button>
       </div>
       {pending && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-400/25 bg-rose-500/12 p-3 text-sm text-rose-100">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-700 dark:text-rose-200">
           <span>{pending.label}?</span>
           <div className="flex gap-2">
             <button className="btn-danger min-h-[34px] px-3 py-1 text-xs" onClick={confirmBan}>
@@ -405,7 +423,7 @@ function Reports({ rpc }) {
   return (
     <div className="space-y-4">
       <div className="ms-glass space-y-3 p-4">
-        <h2 className="font-display text-base font-bold text-white">Account Moderation</h2>
+        <h2 className="text-[15px] font-semibold text-black dark:text-white">Account Moderation</h2>
         <input
           className="field font-mono tracking-wider tabular-nums"
           inputMode="numeric"
@@ -423,23 +441,25 @@ function Reports({ rpc }) {
               <ShieldCheck className="h-6 w-6" />
             </div>
             <div>
-              <p className="font-display text-sm font-bold text-white">No active reports</p>
-              <p className="mt-0.5 text-xs text-white/55">Reported users and content appear here</p>
+              <p className="text-sm font-semibold text-black dark:text-white">No active reports</p>
+              <p className="mt-0.5 text-xs text-[#737373] dark:text-[#a8a8a8]">
+                Reported users and content appear here
+              </p>
             </div>
           </div>
         )}
         {rows.map(r => (
           <div key={r.id} className="ms-glass space-y-2.5 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-display text-sm font-bold text-white">
+              <p className="text-sm font-semibold text-black dark:text-white">
                 {r.p?.name || 'User'}{' '}
-                <span className="font-mono text-xs font-normal text-slate-400 tabular-nums">
+                <span className="font-mono text-xs font-normal text-[#737373] tabular-nums dark:text-[#a8a8a8]">
                   · UID {r.p?.uid ?? '—'}
                 </span>
               </p>
-              <span className="text-[11px] text-slate-400">{when(r.created_at)}</span>
+              <span className="text-[11px] text-[#737373] dark:text-[#a8a8a8]">{when(r.created_at)}</span>
             </div>
-            <p className="rounded-xl border border-white/[0.06] bg-white/[0.04] px-3 py-2 text-sm text-slate-100">
+            <p className="rounded-xl border border-[#dbdbdb] bg-[#fafafa] px-3 py-2 text-sm text-black dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white">
               {r.reason}
             </p>
             <div className="flex flex-wrap items-center gap-2">
@@ -487,8 +507,8 @@ function Pay({ me, rpc }) {
   return (
     <div className="ms-glass mx-auto max-w-lg space-y-4 p-5">
       <div>
-        <h2 className="font-display text-lg font-bold text-white">Send Gold Coins</h2>
-        <p className="text-xs text-slate-400">
+        <h2 className="text-[17px] font-semibold text-black dark:text-white">Send Gold Coins</h2>
+        <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
           {me.role === 'admin' ? 'Admin unlimited balance' : 'Paid from your own coin balance'}
         </p>
       </div>
@@ -500,9 +520,9 @@ function Pay({ me, rpc }) {
         onChange={e => setUid(e.target.value)}
       />
       {found && (
-        <div className="flex items-center justify-between rounded-xl border border-[#ffc52e]/30 bg-[#ffc52e]/10 px-4 py-2.5 text-sm">
-          <span className="font-display font-bold text-white">{found.name}</span>
-          <span className="capitalize text-amber-200">{found.role}</span>
+        <div className="flex items-center justify-between rounded-xl border border-[#0095f6]/35 bg-[#0095f6]/10 px-4 py-2.5 text-sm">
+          <span className="font-semibold text-black dark:text-white">{found.name}</span>
+          <span className="capitalize text-[#0095f6]">{found.role}</span>
         </div>
       )}
       <input
@@ -513,7 +533,7 @@ function Pay({ me, rpc }) {
         onChange={e => setAmount(e.target.value.replace(/\D/g, ''))}
       />
       {confirming ? (
-        <div className="space-y-3 rounded-xl border border-[#ffc52e]/35 bg-[#ffc52e]/12 p-4 text-sm text-amber-100">
+        <div className="space-y-3 rounded-xl border border-amber-500/35 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
           <p>
             Send <b>{Number(amount).toLocaleString('en-IN')}</b> coins to <b>{found?.name}</b> (UID{' '}
             {uid})?
@@ -542,8 +562,8 @@ function Staff({ rpc }) {
   return (
     <div className="ms-glass mx-auto max-w-lg space-y-4 p-5">
       <div>
-        <h2 className="font-display text-lg font-bold text-white">Manage Employees</h2>
-        <p className="text-xs text-slate-400">
+        <h2 className="text-[17px] font-semibold text-black dark:text-white">Manage Employees</h2>
+        <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
           Grant or revoke employee console access by email
         </p>
       </div>
@@ -580,34 +600,36 @@ function Log({ rpc }) {
     <div className="space-y-4">
       <div className="ms-glass grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
         <label className="space-y-1">
-          <span className="text-xs font-medium text-slate-400">From</span>
+          <span className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">From</span>
           <input type="date" aria-label="From" className="field" value={from} onChange={e => setFrom(e.target.value)} />
         </label>
         <label className="space-y-1">
-          <span className="text-xs font-medium text-slate-400">To</span>
+          <span className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">To</span>
           <input type="date" aria-label="To" className="field" value={to} onChange={e => setTo(e.target.value)} />
         </label>
       </div>
-      <div className="ms-glass divide-y divide-white/[0.07]">
+      <div className="ms-glass divide-y divide-[#dbdbdb] dark:divide-[#262626]">
         {rows.length === 0 && (
           <div className="flex flex-col items-center gap-2 p-10 text-center">
             <div className="ms-empty-icon">
               <FileText className="h-6 w-6" />
             </div>
-            <p className="font-display text-sm font-bold text-white">No payouts found</p>
-            <p className="text-xs text-white/55">Try adjusting the date range above</p>
+            <p className="text-sm font-semibold text-black dark:text-white">No payouts found</p>
+            <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+              Try adjusting the date range above
+            </p>
           </div>
         )}
         {rows.map((r, i) => (
           <div key={i} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-            <span className="text-slate-200">
-              <b className="text-white">{r.staff}</b> sent{' '}
-              <b className="font-mono text-[#ffd452] tabular-nums">
+            <span className="text-[#737373] dark:text-[#a8a8a8]">
+              <b className="text-black dark:text-white">{r.staff}</b> sent{' '}
+              <b className="font-mono text-amber-600 tabular-nums dark:text-amber-400">
                 {Number(r.amount).toLocaleString('en-IN')}
               </b>{' '}
-              to UID <span className="font-mono tabular-nums">{r.target_uid}</span>
+              to UID <span className="font-mono text-black tabular-nums dark:text-white">{r.target_uid}</span>
             </span>
-            <span className="text-xs text-slate-400">{when(r.at)}</span>
+            <span className="text-xs text-[#737373] dark:text-[#a8a8a8]">{when(r.at)}</span>
           </div>
         ))}
       </div>
@@ -620,7 +642,7 @@ function Leaders({ rpc }) {
   const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).slice(0, 7)
   return (
     <div className="ms-glass mx-auto max-w-lg space-y-4 p-5">
-      <h2 className="font-display text-lg font-bold text-white">Monthly Leaders</h2>
+      <h2 className="text-[17px] font-semibold text-black dark:text-white">Monthly Leaders</h2>
       <div className="flex gap-2">
         <input
           className="field"
@@ -634,7 +656,7 @@ function Leaders({ rpc }) {
           Save
         </button>
       </div>
-      <div className="space-y-2.5 border-t border-white/[0.08] pt-3">
+      <div className="space-y-2.5 border-t border-[#dbdbdb] pt-3 dark:border-[#262626]">
         {[
           ['gifter', 'Top Gifter'],
           ['seller', 'Top Coin Seller'],
@@ -679,8 +701,8 @@ function Theme({ rpc, say }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="ms-glass space-y-3 p-5">
         <div className="flex items-center gap-2">
-          <Megaphone className="h-5 w-5 text-[#ffd452]" />
-          <h2 className="font-display text-base font-bold text-white">Broadcast Announcement</h2>
+          <Megaphone className="h-5 w-5 text-[#0095f6]" />
+          <h2 className="text-[15px] font-semibold text-black dark:text-white">Broadcast Announcement</h2>
         </div>
         <input
           className="field"
@@ -702,8 +724,8 @@ function Theme({ rpc, say }) {
 
       <div className="ms-glass space-y-3 p-5">
         <div className="flex items-center gap-2">
-          <Upload className="h-5 w-5 text-violet-300" />
-          <h2 className="font-display text-base font-bold text-white">App Theme Videos</h2>
+          <Upload className="h-5 w-5 text-[#0095f6]" />
+          <h2 className="text-[15px] font-semibold text-black dark:text-white">App Theme Videos</h2>
         </div>
         <div className="space-y-2">
           {files.map(f => (
@@ -713,17 +735,19 @@ function Theme({ rpc, say }) {
               onClick={() => rpc('set_setting', { p_key: 'theme', p_value: `themes/${f.name}` })}
             >
               <span className="truncate">{f.name}</span>
-              <span className="text-xs text-[#ffd452]">Apply</span>
+              <span className="text-xs font-semibold text-[#0095f6]">Apply</span>
             </button>
           ))}
         </div>
         <label className="ms-upload-zone">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0095f6]/12 text-[#0095f6]">
             <Upload className="h-4 w-4" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-display text-xs font-bold text-white">Upload new .mp4 theme</p>
-            <p className="text-[11px] text-white/55">Applied globally in the background layer</p>
+            <p className="text-xs font-semibold text-black dark:text-white">Upload new .mp4 theme</p>
+            <p className="text-[11px] text-[#737373] dark:text-[#a8a8a8]">
+              Applied globally when Theme FX is enabled
+            </p>
           </div>
           <input
             type="file"
@@ -771,19 +795,25 @@ function Content({ id }) {
     )
   }
   return (
-    <div className="mt-2 w-full space-y-2 border-t border-white/[0.08] pt-3">
-      {rows.length === 0 && <p className="text-xs text-slate-400">No content</p>}
+    <div className="mt-2 w-full space-y-2 border-t border-[#dbdbdb] pt-3 dark:border-[#262626]">
+      {rows.length === 0 && (
+        <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">No content</p>
+      )}
       {rows.map(r => (
         <div
           key={r.t + r.id}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.04] px-3 py-2 text-xs text-slate-200"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#dbdbdb] bg-[#fafafa] px-3 py-2 text-xs text-black dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white"
         >
           <div className="min-w-0 flex-1 space-y-1">
             {r.image && (
-              <img src={r.image} alt="" className="max-w-32 rounded-lg border border-white/10" />
+              <img
+                src={r.image}
+                alt=""
+                className="max-w-32 rounded-lg border border-[#dbdbdb] dark:border-[#262626]"
+              />
             )}
             <p className="break-words">
-              <span className="font-mono text-[#ffd452]">{r.t}:</span> {r.text}
+              <span className="font-mono font-semibold text-[#0095f6]">{r.t}:</span> {r.text}
             </p>
           </div>
           <button

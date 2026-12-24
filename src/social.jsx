@@ -37,23 +37,29 @@ function Send({ go }) {
   }
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2">
+      <form
+        onSubmit={e => {
+          e.preventDefault()
+          if (text.trim()) send()
+        }}
+        className="flex items-center gap-2"
+      >
         <input
-          className="field"
+          className="field rounded-full"
           maxLength={300}
           placeholder="Write a message..."
           value={text}
           onChange={e => setText(e.target.value)}
         />
         <button
-          className="btn-gold-sm min-h-[46px] shrink-0 px-4"
+          type="submit"
+          className="btn-gold-sm min-h-[44px] shrink-0 rounded-full px-4"
           disabled={!text.trim()}
-          onClick={send}
         >
           <SendIcon className="h-4 w-4" />
           Send
         </button>
-      </div>
+      </form>
       <p role="alert" className="ms-alert">
         {msg}
       </p>
@@ -72,26 +78,20 @@ export function RoomChat({ me, id, compact = false, showInput = true }) {
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         {msg && <p className="ms-status py-1.5 text-[11px]">{msg}</p>}
-        <div className="no-scrollbar flex-1 space-y-1.5 overflow-y-auto pr-1">
+        <div className="no-scrollbar flex-1 space-y-2 overflow-y-auto pr-1">
           {rows.length === 0 && (
-            <div className="inline-flex items-center gap-2 rounded-2xl bg-black/35 px-3 py-1.5 text-xs text-white/75 backdrop-blur-sm">
-              <span className="inline-flex items-center rounded-md bg-gradient-to-r from-sky-500 to-indigo-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-                Room
-              </span>
-              <span>Welcome to the stage! Say hello to everyone.</span>
-            </div>
+            <p className="py-4 text-center text-xs text-[#737373] dark:text-[#a8a8a8]">
+              No messages yet. Say hello!
+            </p>
           )}
           {rows.map(r => (
-            <div
-              key={r.id}
-              className="flex max-w-[92%] items-start gap-2 rounded-2xl bg-black/35 px-3 py-1.5 text-[13px] leading-snug text-white backdrop-blur-sm anim-fade-in"
-            >
-              <span className="mt-0.5 shrink-0 rounded-md bg-gradient-to-r from-amber-500 to-orange-500 px-1.5 py-0.5 font-mono text-[10px] font-bold text-black">
-                Lv.{r.level || 1}
+            <div key={r.id} className="flex items-start gap-2.5 text-sm anim-fade-in">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0095f6]/15 text-[11px] font-bold text-[#0095f6]">
+                {(r.name || 'U')[0]?.toUpperCase()}
               </span>
-              <p className="min-w-0 break-words ms-text-crisp">
-                <span className="mr-1.5 font-display font-bold text-sky-300">{r.name}</span>
-                <span className="text-white/95">{r.text}</span>
+              <p className="min-w-0 break-words leading-snug">
+                <span className="mr-1.5 font-semibold text-black dark:text-white">{r.name}</span>
+                <span className="text-[#737373] dark:text-[#d4d4d4]">{r.text}</span>
               </p>
             </div>
           ))}
@@ -103,22 +103,19 @@ export function RoomChat({ me, id, compact = false, showInput = true }) {
     )
   }
   return (
-    <div className="ms-glass space-y-3 p-4 anim-fade-up">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
-        <h3 className="font-display text-sm font-bold text-white">Room Chat</h3>
+    <div className="ms-glass space-y-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#efefef] pb-3 dark:border-[#262626]">
+        <h3 className="text-sm font-semibold text-black dark:text-white">Room Chat</h3>
         <div className="flex flex-wrap gap-2">
-          <button
-            className="btn-sm"
-            onClick={() => invite('invite_friends', { p_room: id })}
-          >
-            <UserPlus className="h-3.5 w-3.5 text-[#ffc52e]" />
+          <button className="btn-sm" onClick={() => invite('invite_friends', { p_room: id })}>
+            <UserPlus className="h-3.5 w-3.5 text-[#0095f6]" />
             Invite friends
           </button>
           <button
             className="btn-sm"
             onClick={() => invite('world_post', { p_text: `Join my room ${id}`, p_room: id })}
           >
-            <Sparkles className="h-3.5 w-3.5 text-[#ffc52e]" />
+            <Sparkles className="h-3.5 w-3.5 text-[#0095f6]" />
             World Chat
           </button>
         </div>
@@ -130,16 +127,13 @@ export function RoomChat({ me, id, compact = false, showInput = true }) {
             <div className="ms-empty-icon mx-auto mb-2 h-11 w-11">
               <MessageCircle className="h-5 w-5" />
             </div>
-            <p className="text-xs text-white/60">No messages yet. Say hello!</p>
+            <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">No messages yet. Say hello!</p>
           </div>
         )}
         {rows.map(r => (
-          <div
-            key={r.id}
-            className="rounded-xl border border-white/[0.06] bg-white/[0.05] px-3 py-2 text-sm leading-relaxed text-slate-100 anim-fade-in"
-          >
-            <span className="mr-1.5 font-display font-bold text-[#ffd452]">{r.name}</span>
-            <span className="break-words text-slate-100/95">{r.text}</span>
+          <div key={r.id} className="text-sm leading-relaxed anim-fade-in">
+            <span className="mr-1.5 font-semibold text-black dark:text-white">{r.name}</span>
+            <span className="break-words text-[#737373] dark:text-[#d4d4d4]">{r.text}</span>
           </div>
         ))}
       </div>
@@ -155,20 +149,20 @@ export function WorldChat({ me, join, chat }) {
 
   return (
     <div className="ms-glass space-y-3 p-4 anim-fade-up">
-      <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
-        <h3 className="font-display text-base font-bold text-white">World Chat</h3>
-        <span className="text-xs font-medium text-slate-400">Live · 10 min feed</span>
+      <div className="flex items-center justify-between border-b border-[#efefef] pb-3 dark:border-[#262626]">
+        <h3 className="text-base font-semibold text-black dark:text-white">World Chat</h3>
+        <span className="text-xs text-[#737373] dark:text-[#a8a8a8]">Last 10 minutes</span>
       </div>
-      <div className="max-h-[48vh] space-y-2 overflow-y-auto pr-1">
+      <div className="max-h-[50vh] space-y-2.5 overflow-y-auto pr-1">
         {visible.length === 0 && (
-          <div className="ms-empty py-8">
-            <div className="ms-empty-icon">
+          <div className="py-10 text-center">
+            <div className="ms-empty-icon mx-auto mb-2">
               <Sparkles className="h-6 w-6" />
             </div>
-            <div>
-              <p className="font-display text-sm font-bold text-white">Quiet right now</p>
-              <p className="mt-0.5 text-xs text-white/55">Share something with everyone live</p>
-            </div>
+            <p className="text-sm font-semibold text-black dark:text-white">Quiet right now</p>
+            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#a8a8a8]">
+              Share a message with everyone live
+            </p>
           </div>
         )}
         {visible.map(r => (
@@ -176,13 +170,13 @@ export function WorldChat({ me, join, chat }) {
             key={r.id}
             className={`rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed anim-fade-in ${
               r.room_id && !r.user_id
-                ? 'border-[#ffc52e]/30 bg-gradient-to-r from-[#2e124d]/80 to-[#2e1c14]/70 text-amber-100'
-                : 'border-white/[0.07] bg-white/[0.05] text-slate-100'
+                ? 'border-[#0095f6]/35 bg-[#0095f6]/8 text-black dark:text-white'
+                : 'border-[#efefef] bg-[#fafafa] text-black dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white'
             }`}
           >
             {r.user_id && (
               <button
-                className="mr-1.5 cursor-pointer font-display font-bold text-[#ffd452] transition-colors hover:text-white"
+                className="mr-1.5 cursor-pointer font-semibold text-[#0095f6] hover:underline"
                 onClick={() => setPick(r)}
               >
                 {r.name}:
@@ -201,7 +195,7 @@ export function WorldChat({ me, join, chat }) {
         ))}
       </div>
       {pick && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center anim-fade-in">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
           <div className="ms-glass-strong max-h-[88dvh] w-full max-w-md overflow-y-auto p-4 anim-sheet-up">
             <Profile
               key={pick.user_id}
@@ -231,7 +225,7 @@ export function Banner({ me, join }) {
         e => {
           setRocket({ room_id: e.new.room_id, level: e.new.data?.level || 1 })
           clearTimeout(t)
-          t = setTimeout(() => setRocket(undefined), 5500)
+          t = setTimeout(() => setRocket(undefined), 5000)
         }
       )
       .on(
@@ -249,29 +243,28 @@ export function Banner({ me, join }) {
   return (
     <div className="pointer-events-none fixed inset-x-3 top-16 z-50 mx-auto max-w-md space-y-2">
       {rocket && (
-        <div className="pointer-events-auto flex items-center gap-3 rounded-full border border-amber-300/60 bg-gradient-to-r from-[#581c87]/95 via-[#701a75]/95 to-[#9a3412]/95 px-2.5 py-2 text-white shadow-[0_14px_34px_-6px_rgba(168,85,247,0.7)] backdrop-blur-xl anim-sheet-up">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-black shadow-md ring-2 ring-amber-200/80">
+        <div className="pointer-events-auto ms-glass-strong flex items-center gap-3 px-3.5 py-2.5 anim-sheet-up">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/20 text-amber-500">
             <Rocket className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-sm font-extrabold leading-tight">
+            <p className="truncate text-sm font-semibold text-black dark:text-white">
               Level {rocket.level} rocket launched!
             </p>
-            <p className="truncate font-mono text-[11px] text-amber-200/90">
+            <p className="truncate font-mono text-xs text-[#737373] dark:text-[#a8a8a8]">
               Room ID {rocket.room_id}
             </p>
           </div>
-          <button
-            className="shrink-0 cursor-pointer rounded-full bg-gradient-to-b from-amber-200 to-amber-400 px-4 py-1.5 font-display text-xs font-extrabold text-[#3b0764] shadow-md transition-transform hover:brightness-105 active:scale-95"
-            onClick={() => join(rocket.room_id)}
-          >
-            GO
+          <button className="btn-gold-sm shrink-0 rounded-full" onClick={() => join(rocket.room_id)}>
+            Join
           </button>
         </div>
       )}
       {invite && (
-        <div className="pointer-events-auto ms-glass-strong flex items-center justify-between gap-3 border-amber-400/40 px-4 py-3 text-sm text-white anim-sheet-up">
-          <span className="min-w-0 flex-1 truncate font-medium">{invite.text}</span>
+        <div className="pointer-events-auto ms-glass-strong flex items-center justify-between gap-3 px-4 py-3 anim-sheet-up">
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-black dark:text-white">
+            {invite.text}
+          </span>
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               className="btn-gold-sm rounded-full"
@@ -284,7 +277,7 @@ export function Banner({ me, join }) {
             </button>
             <button
               aria-label="Dismiss"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#737373] hover:bg-[#f5f5f5] dark:text-[#a8a8a8] dark:hover:bg-[#262626]"
               onClick={() => setInvite(undefined)}
             >
               <X className="h-4 w-4" />
@@ -305,10 +298,10 @@ export function Unlocks({ me, done }) {
   }
   return (
     <div className="space-y-2.5 pt-2">
-      <div className="flex items-center justify-between border-b border-white/[0.08] pb-2">
-        <span className="font-display text-sm font-bold text-white">Level Unlocks</span>
-        <span className="text-xs font-medium text-[#ffd452] tabular-nums">
-          Lv {me.level} · {badgeFor(me.level)}
+      <div className="flex items-center justify-between border-b border-[#efefef] pb-2 dark:border-[#262626]">
+        <span className="text-sm font-semibold text-black dark:text-white">Level Unlocks</span>
+        <span className="text-xs font-medium text-[#0095f6] tabular-nums">
+          Lv.{me.level} · {badgeFor(me.level)}
         </span>
       </div>
       {msg && <p role="alert" className="ms-alert">{msg}</p>}
@@ -318,18 +311,20 @@ export function Unlocks({ me, done }) {
           return (
             <div
               key={b}
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 transition-colors ${
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 ${
                 locked
-                  ? 'border-white/[0.06] bg-white/[0.03] text-slate-400'
-                  : 'border-white/[0.12] bg-white/[0.06] text-white'
+                  ? 'border-[#efefef] bg-[#fafafa] text-[#737373] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-[#737373]'
+                  : 'border-[#dbdbdb] bg-white text-black dark:border-[#262626] dark:bg-[#121212] dark:text-white'
               }`}
             >
               <div className="flex items-center gap-2 text-sm">
                 <span className="font-semibold">{b}</span>
-                <span className="font-mono text-xs text-slate-400 tabular-nums">Lv {level}</span>
+                <span className="font-mono text-xs text-[#737373] tabular-nums dark:text-[#a8a8a8]">
+                  Lv.{level}
+                </span>
               </div>
               {locked ? (
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500">
+                <span className="inline-flex items-center gap-1 text-xs font-medium">
                   <Lock className="h-3.5 w-3.5" />
                   Locked
                 </span>
@@ -378,49 +373,37 @@ export function Leaders() {
     title || new Date().toLocaleString('en-IN', { month: 'long', timeZone: 'Asia/Kolkata' })
 
   const cards = [
-    ['gifter', 'Top 1 Gifter', 'Highest gift sender this month', Trophy],
-    ['seller', 'Top 1 Coin Seller', 'Official partner champion', Crown],
-    ['vip', 'Top 1 VIP Player', 'Premier royal member', Sparkles],
+    ['gifter', 'Top 1 Gifter', 'Highest gift sender this month', Trophy, 'bg-amber-400/20 text-amber-500'],
+    ['seller', 'Top 1 Coin Seller', 'Official partner champion', Crown, 'bg-[#0095f6]/15 text-[#0095f6]'],
+    ['vip', 'Top 1 VIP Player', 'Premier member', Sparkles, 'bg-pink-500/15 text-pink-500'],
   ]
 
   return (
     <div className="space-y-3 anim-fade-up">
-      <div className="ms-gold-card p-4 text-center">
-        <p className="text-xs font-medium text-amber-200/80">Monthly Hall of Fame</p>
-        <h2 className="ms-gold-text mt-1 font-display text-2xl font-bold">{monthLabel}</h2>
+      <div className="ms-glass p-4 text-center">
+        <p className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">Monthly Leaderboard</p>
+        <h2 className="mt-0.5 text-xl font-bold text-black dark:text-white">{monthLabel}</h2>
       </div>
-      <div className="grid gap-3 sm:grid-cols-1">
-        {cards.map(([c, label, subtitle, Icon], idx) => {
+      <div className="ms-glass divide-y divide-[#efefef] overflow-hidden dark:divide-[#262626]">
+        {cards.map(([c, label, subtitle, Icon, tone]) => {
           const w = rows.find(r => r.category === c)
-          const iconTone =
-            idx === 0
-              ? 'from-amber-300 via-yellow-400 to-amber-500 text-black'
-              : idx === 1
-                ? 'from-violet-400 to-fuchsia-500 text-white'
-                : 'from-rose-400 to-amber-400 text-black'
           return (
-            <div
-              key={c}
-              style={{ animationDelay: `${idx * 70}ms` }}
-              className="ms-card-interactive flex items-center gap-4 p-4 anim-fade-up"
-            >
-              <div
-                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${iconTone} shadow-lg`}
-              >
-                <Icon className="h-6 w-6" />
+            <div key={c} className="flex items-center gap-3.5 px-4 py-3.5">
+              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tone}`}>
+                <Icon className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-amber-300/90">{label}</p>
-                <p className="truncate font-display text-lg font-bold text-white">
+                <p className="text-xs font-semibold text-[#0095f6]">{label}</p>
+                <p className="truncate text-base font-semibold text-black dark:text-white">
                   {w?.name || 'No winner yet'}
                 </p>
-                <p className="text-xs text-white/55">{subtitle}</p>
+                <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">{subtitle}</p>
               </div>
               {w?.avatar_url && (
                 <img
                   src={w.avatar_url}
                   alt={w.name || ''}
-                  className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-amber-400/75"
+                  className="h-11 w-11 shrink-0 rounded-full border border-[#dbdbdb] object-cover dark:border-[#262626]"
                 />
               )}
             </div>

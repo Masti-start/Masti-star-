@@ -1,29 +1,27 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
-  Armchair,
+  ArrowLeft,
   Ban,
   Check,
   Coins,
   Crown,
   Gift,
-  Home,
   LogOut,
-  MessageCircle,
+  Mic,
   MicOff,
+  MoreVertical,
   Play,
   Rocket,
+  Send,
   Share2,
   Sparkles,
-  Trophy,
   UserPlus,
   UserX,
-  Users,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react'
 import { Room as LiveRoom, RoomEvent } from 'livekit-client'
-import { Country } from 'country-state-city'
 import { db } from './supabase'
 import Profile from './Profile'
 import { RoomChat } from './social'
@@ -34,8 +32,8 @@ function GiftThumb({ amount }) {
   const src = url(`gift_${amount}`)
   if (!src || !ok) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-fuchsia-600/35 via-purple-700/35 to-amber-500/30">
-        <Gift className="h-7 w-7 text-amber-300" />
+      <div className="flex h-full w-full items-center justify-center rounded-xl bg-[#efefef] text-pink-500 dark:bg-[#1e1e1e]">
+        <Gift className="h-6 w-6" />
       </div>
     )
   }
@@ -68,8 +66,8 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
   const [giftTo, setGiftTo] = useState()
   const [giftAmount, setGiftAmount] = useState('5000')
   const [sendingGift, setSendingGift] = useState(false)
-  const [chatInputOpen, setChatInputOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [chatText, setChatText] = useState('')
 
   const live = useRef(null)
   const audio = useRef(null)
@@ -82,7 +80,7 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
       db.from('rooms').select('*').eq('id', id).single(),
       db
         .from('room_members')
-        .select('*, p:profiles(name,avatar_url,level,equipped_frame,country)')
+        .select('*, p:profiles(name,avatar_url,level,equipped_frame)')
         .eq('room_id', id),
     ])
     if (r.data) setRoom(r.data)
@@ -169,10 +167,9 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
 
   if (!room) {
     return (
-      <div className="ms-room-stage fixed inset-0 z-30 flex flex-col justify-center gap-5 p-6">
-        <div className="ms-skeleton mx-auto h-10 w-56 rounded-full" />
-        <div className="ms-skeleton mx-auto h-20 w-20 rounded-full" />
-        <div className="mx-auto grid w-full max-w-sm grid-cols-4 gap-4">
+      <div className="ms-room-stage fixed inset-0 z-30 flex flex-col items-center justify-center gap-5 p-6">
+        <div className="ms-skeleton h-20 w-20 rounded-full" />
+        <div className="grid w-full max-w-sm grid-cols-4 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="ms-skeleton mx-auto h-14 w-14 rounded-full" />
           ))}
@@ -188,7 +185,6 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
   const owner = room.owner === me.id
   const mine = list.find(m => m.user_id === me.id)
   const hostMember = list.find(m => m.user_id === room.owner)
-  const hostFlag = Country.getCountryByCode((hostMember?.p?.country || '').toUpperCase())?.flag || ''
 
   const recipients = list.filter(m => m.user_id !== me.id)
   const selectedRecipient =
@@ -215,64 +211,78 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
     if (error) {
       setMsg(error.message)
     } else {
-      setStatus(`Sent ${GIFTS[giftAmount]} gift to ${selectedRecipient.p?.name || 'user'}!`)
+      setStatus(`Sent ${GIFTS[giftAmount]} gift to ${selectedRecipient.p?.name || 'user'}`)
       setTimeout(() => setStatus(''), 2500)
       setGiftOpen(false)
     }
   }
 
+  const sendChat = async e => {
+    e?.preventDefault()
+    if (!chatText.trim()) return
+    const { error } = await db
+      .from('room_messages')
+      .insert({ room_id: id, name: me.name, text: chatText.trim() })
+    if (error) setMsg(error.message)
+    else setChatText('')
+  }
+
   const inviteFriends = async () => {
     const { error } = await db.rpc('invite_friends', { p_room: id })
-    setStatus(error ? '' : 'Invited your friends!')
+    setStatus(error ? '' : 'Invite sent to friends')
     if (error) setMsg(error.message)
     setTimeout(() => setStatus(''), 2500)
   }
 
   const shareToWorld = async () => {
     const { error } = await db.rpc('world_post', { p_text: `Join my room ${id}`, p_room: id })
-    setStatus(error ? '' : 'Shared in World Chat!')
+    setStatus(error ? '' : 'Shared in World Chat')
     if (error) setMsg(error.message)
     setTimeout(() => setStatus(''), 2500)
+  }
+
+  const leaveRoom = async () => {
+    await act('leave')
+    exit()
   }
 
   const SeatAvatar = ({ m, size = 'md', label }) => {
     const speaking = talk.includes(m.user_id)
     const dim = size === 'lg' ? 'h-20 w-20' : 'h-14 w-14'
-    const frameScale = size === 'lg' ? 'scale-[1.9]' : 'scale-[1.85]'
     return (
       <button
         onClick={() => setPick(m)}
-        className="group flex cursor-pointer flex-col items-center gap-1.5 overflow-visible text-center transition-transform duration-150 active:scale-95"
+        className="flex cursor-pointer flex-col items-center gap-1 overflow-visible text-center transition-transform active:scale-95"
       >
         <span className={`relative flex ${dim} items-center justify-center overflow-visible`}>
           <img
             src={m.p?.avatar_url || '/logo.png'}
             alt={m.p?.name || 'Member'}
-            className={`relative z-0 ${dim} rounded-full object-cover transition-all duration-150 ${
+            className={`relative z-0 ${dim} rounded-full object-cover transition-all ${
               speaking
-                ? 'scale-105 ring-[3px] ring-emerald-400 shadow-[0_0_22px_rgba(52,211,153,0.75)]'
+                ? 'ring-[3px] ring-emerald-500 shadow-[0_0_16px_rgba(16,185,129,0.55)]'
                 : size === 'lg'
-                  ? 'ring-[2.5px] ring-amber-300 shadow-[0_0_24px_-4px_rgba(251,191,36,0.65)]'
-                  : 'ring-[1.5px] ring-amber-300/80'
+                  ? 'ring-2 ring-amber-400'
+                  : 'ring-1 ring-[#dbdbdb] dark:ring-[#363636]'
             }`}
           />
-          <Frame badge={m.p?.equipped_frame} scale={frameScale} />
+          <Frame badge={m.p?.equipped_frame} scale={size === 'lg' ? 'scale-[1.65]' : 'scale-[1.6]'} />
+          {size === 'lg' && (
+            <span className="absolute -bottom-1 -right-1 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-black shadow ring-2 ring-white dark:ring-black">
+              <Crown className="h-3.5 w-3.5" />
+            </span>
+          )}
           {m.muted && (
-            <span className="absolute -bottom-0.5 -right-0.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white shadow ring-2 ring-[#0a0416]">
+            <span className="absolute -bottom-0.5 -left-0.5 z-20 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-white shadow ring-2 ring-white dark:ring-black">
               <MicOff className="h-3 w-3" />
             </span>
           )}
         </span>
-        <span className="max-w-20 truncate text-[11px] font-semibold text-white ms-text-crisp flex items-center gap-1">
-          {size === 'lg' && <Home className="h-3 w-3 shrink-0 text-sky-400" />}
-          <span className="truncate">{m.p?.name || 'User'}</span>
+        <span className="max-w-20 truncate text-xs font-semibold text-black dark:text-white">
+          {label || m.p?.name || 'User'}
         </span>
-        {label ? (
-          <span className="font-mono text-[10px] font-medium text-amber-200/85 tabular-nums">
-            {label}
-          </span>
-        ) : (
-          <span className="font-mono text-[10px] font-medium text-white/60 tabular-nums">
+        {!label && (
+          <span className="font-mono text-[10px] text-[#737373] tabular-nums dark:text-[#a8a8a8]">
             Lv.{m.p?.level ?? 1}
           </span>
         )}
@@ -280,143 +290,116 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
     )
   }
 
-  // Seat 1 is hero host spotlight if occupied by host, otherwise hostMember or seat 1
   const seatOne = list.find(x => x.seat === 1)
   const heroMember = seatOne || hostMember
   const gridSeatNumbers = Array.from({ length: seats }, (_, i) => i + 1).filter(n => n > 1)
 
   return (
     <section className="ms-room-stage fixed inset-0 z-30 flex flex-col overflow-hidden anim-fade-in">
-      {/* Top Capsule Header Bar */}
-      <div className="relative z-20 flex items-center justify-between gap-2 px-3 pt-3 pb-2 sm:mx-auto sm:w-full sm:max-w-2xl">
-        <div className="flex min-w-0 items-center gap-2 rounded-full border border-white/15 bg-black/45 p-1 pr-2 backdrop-blur-md">
-          <div className="relative h-10 w-10 shrink-0 overflow-visible">
-            <img
-              src={hostMember?.p?.avatar_url || '/logo.png'}
-              alt={room.name}
-              className="h-10 w-10 rounded-full object-cover ring-2 ring-amber-300/80"
-            />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate font-display text-sm font-extrabold leading-tight text-white ms-text-crisp">
-              {room.name}
-            </p>
-            <div className="flex items-center gap-1.5 font-mono text-[10px] text-white/75 tabular-nums">
-              <span>ID:{room.id}</span>
-              {hostFlag && <span>{hostFlag}</span>}
-              <span className="inline-flex items-center gap-0.5 text-amber-300">
-                <Users className="h-2.5 w-2.5" />
-                {list.length}
-              </span>
+      {/* Clean Instagram-style Room Header */}
+      <header className="relative z-20 border-b border-[#dbdbdb] bg-white dark:border-[#262626] dark:bg-black">
+        <div className="mx-auto flex h-14 max-w-2xl items-center justify-between gap-2 px-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              aria-label="Leave room"
+              onClick={leaveRoom}
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-black transition-colors hover:bg-[#f5f5f5] active:scale-95 dark:text-white dark:hover:bg-[#1a1a1a]"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-semibold text-black dark:text-white">
+                {room.name}
+              </h2>
+              <p className="truncate font-mono text-[11px] text-[#737373] tabular-nums dark:text-[#a8a8a8]">
+                ID: {room.id} · {list.length} online
+              </p>
             </div>
           </div>
-          <button
-            aria-label="Invite friends"
-            onClick={inviteFriends}
-            className="ml-1 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white shadow-md transition-transform active:scale-90"
-          >
-            <UserPlus className="h-4 w-4" />
-          </button>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              aria-label="Share room to World Chat"
+              onClick={shareToWorld}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-black transition-colors hover:bg-[#f5f5f5] active:scale-95 dark:text-white dark:hover:bg-[#1a1a1a]"
+            >
+              <Share2 className="h-[18px] w-[18px]" />
+            </button>
+            <button
+              aria-label="Room options"
+              onClick={() => setMoreOpen(true)}
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-black transition-colors hover:bg-[#f5f5f5] active:scale-95 dark:text-white dark:hover:bg-[#1a1a1a]"
+            >
+              <MoreVertical className="h-[18px] w-[18px]" />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Scrollable Stage Body */}
+      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-4 pt-3 pb-24 no-scrollbar">
+        {/* Compact Rocket Level Progress Bar */}
+        <div className="mb-3 flex items-center gap-3 rounded-xl border border-[#dbdbdb] bg-[#fafafa] px-3 py-2 dark:border-[#262626] dark:bg-[#121212]">
+          <Rocket className="h-4 w-4 shrink-0 text-amber-500" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center justify-between gap-2 text-[11px] font-medium">
+              <span className="text-black dark:text-white">Rocket Lv.{level}</span>
+              <span className="font-mono text-[#737373] tabular-nums dark:text-[#a8a8a8]">
+                {left
+                  ? `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`
+                  : 'Starts on first gift'}{' '}
+                · {((left ? room.rocket_spend : 0) / 1e6).toFixed(2)}M / {goal / 1e6}M
+              </span>
+            </div>
+            <progress className="ms-progress block" value={left ? room.rocket_spend : 0} max={goal} />
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            aria-label="Share room to World Chat"
-            onClick={shareToWorld}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/45 text-emerald-300 backdrop-blur-md transition-transform hover:bg-white/15 active:scale-90"
-          >
-            <Share2 className="h-4 w-4" />
-          </button>
-          <button
-            aria-label="Exit room"
-            onClick={async () => {
-              await act('leave')
-              exit()
-            }}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-rose-400/35 bg-rose-500/25 text-rose-100 backdrop-blur-md transition-transform hover:bg-rose-500/40 active:scale-90"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
-
-      {/* Compact Rocket Trophy & Progress Strip */}
-      <div className="relative z-20 flex flex-wrap items-center justify-between gap-2 px-3 pb-2 sm:mx-auto sm:w-full sm:max-w-2xl">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-bold text-pink-200 backdrop-blur-sm">
-            <Trophy className="h-3.5 w-3.5 text-pink-300" />
-            <span className="font-mono tabular-nums">{((left ? room.rocket_spend : 0) / 1e6).toFixed(2)}M</span>
-          </span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-sm">
-            <Crown className="h-3.5 w-3.5 text-amber-400" />
-            Lv.{room.level}
-          </span>
-        </div>
-
-        <button
-          onClick={() => openGiftFor()}
-          className="flex cursor-pointer items-center gap-2 rounded-full border border-amber-300/40 bg-gradient-to-r from-[#3b0764]/80 to-[#78350f]/80 px-2.5 py-1 text-[11px] font-bold text-amber-100 backdrop-blur-sm transition-transform active:scale-95"
-        >
-          <Rocket className="h-3.5 w-3.5 text-amber-300" />
-          <span className="font-mono tabular-nums">
-            Lv.{level} · {left ? `${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}` : 'Start'}
-          </span>
-          <span className="h-1.5 w-10 overflow-hidden rounded-full bg-white/15">
-            <span
-              className="block h-full rounded-full bg-gradient-to-r from-amber-300 to-pink-400"
-              style={{ width: `${Math.min(100, ((left ? room.rocket_spend : 0) / goal) * 100)}%` }}
-            />
-          </span>
-        </button>
-      </div>
-
-      {/* Main Stage Content (Hero Host Seat + 4-Col Royal Seats + Translucent Chat Feed) */}
-      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col overflow-y-auto px-3 pt-2 pb-24 no-scrollbar">
         {/* Hero Host Spotlight Seat */}
         <div className="flex flex-col items-center justify-center py-3 overflow-visible">
           {heroMember ? (
-            <SeatAvatar m={heroMember} size="lg" label={mine?.user_id === heroMember.user_id ? 'On Stage' : 'Host Seat'} />
+            <SeatAvatar m={heroMember} size="lg" label="Host" />
           ) : (
             <button
               onClick={() => act('seat', 1)}
               className="flex cursor-pointer flex-col items-center gap-1.5 transition-transform active:scale-95"
             >
-              <span className="flex h-20 w-20 items-center justify-center rounded-full border-2 border-amber-300/75 bg-gradient-to-b from-[#172554]/80 to-[#0f172a]/90 shadow-[0_0_24px_-4px_rgba(251,191,36,0.45)]">
-                <Armchair className="h-8 w-8 text-amber-300" />
+              <span className="flex h-20 w-20 items-center justify-center rounded-full border border-[#dbdbdb] bg-[#f5f5f5] text-[#737373] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-[#a8a8a8]">
+                <Mic className="h-7 w-7" />
               </span>
-              <span className="text-xs font-semibold text-white/80">Host Seat</span>
+              <span className="text-xs font-semibold text-black dark:text-white">Host</span>
             </button>
           )}
         </div>
 
-        {/* 4-Column Royal Mic Seat Grid */}
-        <div className="grid grid-cols-4 gap-x-2 gap-y-5 px-1 py-2 overflow-visible">
+        {/* 4-Column Circular Mic Seats Grid (click any empty seat to switch/change seat!) */}
+        <div className="grid grid-cols-4 gap-x-2 gap-y-4 py-2 overflow-visible">
           {gridSeatNumbers.map(seatNo => {
             const m = list.find(x => x.seat === seatNo)
             return m ? (
-              <SeatAvatar key={seatNo} m={m} label={`No. ${seatNo}`} />
+              <SeatAvatar key={seatNo} m={m} label={m.p?.name || String(seatNo)} />
             ) : (
               <button
                 key={seatNo}
                 onClick={() => act('seat', seatNo)}
-                className="group mx-auto flex cursor-pointer flex-col items-center gap-1.5 transition-transform duration-150 active:scale-95"
+                className="mx-auto flex cursor-pointer flex-col items-center gap-1 transition-transform active:scale-95"
               >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full border border-amber-300/65 bg-gradient-to-b from-[#1e3a8a]/55 via-[#172554]/70 to-[#0c1433]/85 shadow-[0_4px_14px_-4px_rgba(30,58,138,0.8)] transition-all group-hover:border-amber-200 group-hover:from-blue-600/60">
-                  <Armchair className="h-6 w-6 text-amber-200/90" />
+                <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#dbdbdb] bg-[#f5f5f5] text-[#737373] transition-colors hover:border-[#0095f6] hover:text-[#0095f6] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-[#a8a8a8] dark:hover:border-[#0095f6] dark:hover:text-[#0095f6]">
+                  <Mic className="h-5 w-5" />
                 </span>
-                <span className="font-mono text-[11px] font-medium text-white/80 ms-text-crisp">
-                  No. {seatNo}
+                <span className="font-mono text-xs text-[#737373] tabular-nums dark:text-[#a8a8a8]">
+                  {seatNo}
                 </span>
               </button>
             )
           })}
         </div>
 
-        {/* Spectators Strip */}
+        {/* Spectators Row */}
         {list.some(m => !m.seat) && (
-          <div className="mt-2 flex items-center gap-2 overflow-x-auto no-scrollbar rounded-2xl bg-black/25 px-3 py-2 backdrop-blur-sm">
-            <span className="shrink-0 font-mono text-[10px] font-semibold text-white/60">
-              Audience ({list.filter(m => !m.seat).length})
+          <div className="mt-2 flex items-center gap-2 overflow-x-auto no-scrollbar border-t border-[#efefef] pt-3 dark:border-[#262626]">
+            <span className="shrink-0 text-[11px] font-medium text-[#737373] dark:text-[#a8a8a8]">
+              Listening ({list.filter(m => !m.seat).length})
             </span>
             {list
               .filter(m => !m.seat)
@@ -429,15 +412,15 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                   <img
                     src={m.p?.avatar_url || '/logo.png'}
                     alt={m.p?.name || ''}
-                    className="h-8 w-8 rounded-full object-cover ring-1 ring-white/40"
+                    className="h-8 w-8 rounded-full border border-[#dbdbdb] object-cover dark:border-[#262626]"
                   />
-                  <Frame badge={m.p?.equipped_frame} scale="scale-[1.7]" />
+                  <Frame badge={m.p?.equipped_frame} scale="scale-[1.55]" />
                 </button>
               ))}
           </div>
         )}
 
-        {/* Inline Feedback Toasts */}
+        {/* Inline Status / Errors */}
         {(msg || status) && (
           <div className="mt-2 space-y-1">
             {status && <p className="ms-status py-1.5 text-center text-xs">{status}</p>}
@@ -445,97 +428,84 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
           </div>
         )}
 
-        {/* Live Translucent Room Chat Feed */}
-        <div className="mt-4 flex min-h-[160px] flex-1 flex-col">
-          <RoomChat me={me} id={id} compact showInput={chatInputOpen} />
+        {/* Live Room Chat Stream */}
+        <div className="mt-3 flex min-h-[150px] flex-1 flex-col border-t border-[#efefef] pt-3 dark:border-[#262626]">
+          <RoomChat me={me} id={id} compact showInput={false} />
         </div>
       </div>
 
-      {/* Floating 5-Icon Bottom Room Toolbar (matching Screenshot 4) */}
-      <div className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md">
-        <div className="flex h-14 items-center justify-around rounded-full border border-white/15 bg-[#120826]/88 px-3 shadow-[0_14px_38px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+      {/* Exact Bottom Chat + Gift + Exit Bar matching design spec */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#dbdbdb] bg-white px-3 py-2.5 pb-safe dark:border-[#262626] dark:bg-black">
+        <form onSubmit={sendChat} className="mx-auto flex max-w-2xl items-center gap-2">
+          <div className="relative flex-1">
+            <input
+              className="field min-h-[42px] rounded-full pr-10"
+              maxLength={300}
+              placeholder="Type a message..."
+              value={chatText}
+              onChange={e => setChatText(e.target.value)}
+            />
+            {chatText.trim() && (
+              <button
+                type="submit"
+                aria-label="Send message"
+                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-[#0095f6] text-white"
+              >
+                <Send className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
           <button
-            aria-label="Toggle chat input"
-            onClick={() => setChatInputOpen(v => !v)}
-            className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90 ${
-              chatInputOpen ? 'bg-teal-400/25 text-teal-200' : 'text-teal-300 hover:bg-white/10'
-            }`}
-          >
-            <MessageCircle className="h-6 w-6" />
-          </button>
-
-          <button
-            aria-label={off ? 'Turn sound on' : 'Turn sound off'}
-            onClick={() => {
-              offRef.current = !off
-              audio.current?.querySelectorAll('audio').forEach(a => (a.muted = !off))
-              setOff(!off)
-            }}
-            className={`flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-90 ${
-              off ? 'bg-rose-500/25 text-rose-300' : 'text-pink-300 hover:bg-white/10'
-            }`}
-          >
-            {off ? <VolumeX className="h-6 w-6" /> : <Volume2 className="h-6 w-6" />}
-          </button>
-
-          <button
+            type="button"
             aria-label="Open gifts"
             onClick={() => openGiftFor()}
-            className="flex h-12 w-12 -translate-y-1 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-pink-300 via-rose-400 to-amber-400 text-[#2d0736] shadow-[0_8px_24px_-4px_rgba(244,114,182,0.8)] ring-2 ring-white/40 transition-transform hover:scale-105 active:scale-90"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-pink-500 text-white shadow-sm transition-transform hover:bg-pink-600 active:scale-90"
           >
-            <Gift className="h-6 w-6" />
+            <Gift className="h-5 w-5" />
           </button>
-
           <button
-            aria-label="Invite friends"
-            onClick={inviteFriends}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-fuchsia-300 transition-transform hover:bg-white/10 active:scale-90"
+            type="button"
+            aria-label="Exit room"
+            onClick={leaveRoom}
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#dbdbdb] text-rose-500 transition-colors hover:bg-rose-500/10 active:scale-90 dark:border-[#262626]"
           >
-            <UserPlus className="h-6 w-6" />
+            <LogOut className="h-5 w-5" />
           </button>
-
-          <button
-            aria-label="More room options"
-            onClick={() => setMoreOpen(true)}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-amber-200 transition-transform hover:bg-white/10 active:scale-90"
-          >
-            <Sparkles className="h-6 w-6" />
-          </button>
-        </div>
+        </form>
       </div>
 
-      {/* Tap-User Action Sheet */}
+      {/* Tap-User Action Sheet (Gift / Profile / Follow / Host Mute-Kick-Ban) */}
       {pick && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm anim-fade-in">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 backdrop-blur-[2px] anim-fade-in">
           <div className="ms-glass-strong w-full max-w-md space-y-4 p-5 anim-sheet-up">
             <div className="flex items-center gap-3">
               <div className="relative h-14 w-14 shrink-0 overflow-visible">
                 <img
                   src={pick.p?.avatar_url || '/logo.png'}
                   alt=""
-                  className="h-14 w-14 rounded-full object-cover ring-2 ring-amber-400"
+                  className="h-14 w-14 rounded-full border border-[#dbdbdb] object-cover dark:border-[#262626]"
                 />
-                <Frame badge={pick.p?.equipped_frame} scale="scale-[1.75]" />
+                <Frame badge={pick.p?.equipped_frame} scale="scale-[1.6]" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="truncate font-display text-lg font-bold text-white">
+                <h3 className="truncate text-base font-semibold text-black dark:text-white">
                   {pick.p?.name || 'User'}
                 </h3>
-                <p className="font-mono text-xs text-amber-200/80">
+                <p className="font-mono text-xs text-[#737373] dark:text-[#a8a8a8]">
                   Lv.{pick.p?.level ?? 1}
-                  {pick.seat ? ` · Seat ${pick.seat}` : ' · Audience'}
+                  {pick.seat ? ` · Seat ${pick.seat}` : ' · Listening'}
                 </p>
               </div>
               <button
                 aria-label="Close"
                 onClick={() => setPick(undefined)}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#737373] hover:bg-[#f5f5f5] dark:text-[#a8a8a8] dark:hover:bg-[#262626]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               {pick.user_id !== me.id && (
                 <button className="btn" onClick={() => openGiftFor(pick.user_id)}>
                   <Gift className="h-4 w-4" />
@@ -559,11 +529,11 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                   className="btn-sm"
                   onClick={async () => {
                     const { error } = await db.from('follows').insert({ followee: pick.user_id })
-                    setStatus(error ? 'Already following' : 'Followed!')
+                    setStatus(error ? 'Already following' : 'Followed')
                     setPick(undefined)
                   }}
                 >
-                  <UserPlus className="h-3.5 w-3.5 text-amber-300" />
+                  <UserPlus className="h-3.5 w-3.5 text-[#0095f6]" />
                   Follow
                 </button>
                 {owner &&
@@ -574,7 +544,7 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                         key={a}
                         className={
                           a === 'ban'
-                            ? 'btn-danger min-h-[36px] rounded-xl px-3 py-1.5 text-xs capitalize'
+                            ? 'btn-danger min-h-[36px] rounded-lg px-3 py-1.5 text-xs capitalize'
                             : 'btn-sm capitalize'
                         }
                         onClick={() => {
@@ -593,21 +563,22 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
         </div>
       )}
 
-      {/* Visual Gift Bottom Sheet (Screenshot 5) */}
+      {/* Visual Gift Bottom Sheet */}
       {giftOpen && (
         <>
           <button
             aria-label="Close gift sheet"
             onClick={() => setGiftOpen(false)}
-            className="fixed inset-0 z-50 cursor-pointer bg-black/55 backdrop-blur-[2px] anim-fade-in"
+            className="fixed inset-0 z-50 cursor-pointer bg-black/50 backdrop-blur-[2px] anim-fade-in"
           />
-          <div className="fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-lg rounded-t-3xl border-t border-white/15 bg-[#1a0d2e]/96 px-4 pt-2.5 pb-5 shadow-[0_-18px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl anim-sheet-up">
-            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/25" />
+          <div className="fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-lg rounded-t-3xl border-t border-[#dbdbdb] bg-white px-4 pt-2.5 pb-6 shadow-2xl dark:border-[#262626] dark:bg-[#121212] anim-sheet-up">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#dbdbdb] dark:bg-[#363636]" />
 
-            {/* Recipient Selector Row */}
-            <div className="mb-3 flex items-center gap-3 overflow-x-auto no-scrollbar rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+            <div className="mb-3 flex items-center gap-3 overflow-x-auto no-scrollbar rounded-2xl border border-[#dbdbdb] bg-[#fafafa] px-3 py-2.5 dark:border-[#262626] dark:bg-[#1a1a1a]">
               {recipients.length === 0 ? (
-                <p className="text-xs text-white/60">Invite a friend to send gifts</p>
+                <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+                  Invite a friend to send gifts
+                </p>
               ) : (
                 recipients.map(r => {
                   const active = selectedRecipient?.user_id === r.user_id
@@ -622,18 +593,16 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                           src={r.p?.avatar_url || '/logo.png'}
                           alt={r.p?.name || ''}
                           className={`h-11 w-11 rounded-full object-cover ${
-                            active
-                              ? 'ring-2 ring-cyan-300 shadow-[0_0_12px_rgba(103,232,249,0.7)]'
-                              : 'ring-1 ring-white/25 opacity-80'
+                            active ? 'ring-2 ring-[#0095f6]' : 'opacity-75 ring-1 ring-[#dbdbdb] dark:ring-[#363636]'
                           }`}
                         />
                         {active && (
-                          <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-cyan-300 text-[#0c2444]">
+                          <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#0095f6] text-white">
                             <Check className="h-2.5 w-2.5 stroke-[3]" />
                           </span>
                         )}
                       </span>
-                      <span className="max-w-14 truncate text-[10px] font-semibold text-white/90">
+                      <span className="max-w-14 truncate text-[10px] font-medium text-black dark:text-white">
                         {r.p?.name || 'User'}
                       </span>
                     </button>
@@ -642,8 +611,7 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
               )}
             </div>
 
-            {/* 4-Column Visual Gift Card Grid */}
-            <div className="grid max-h-[38vh] grid-cols-4 gap-2 overflow-y-auto pr-0.5 pb-2 no-scrollbar">
+            <div className="grid max-h-[38vh] grid-cols-4 gap-2 overflow-y-auto pb-2 no-scrollbar">
               {Object.entries(GIFTS).map(([v, label]) => {
                 const active = giftAmount === v
                 const meta = GIFT_META[v] || { label }
@@ -651,22 +619,22 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                   <button
                     key={v}
                     onClick={() => setGiftAmount(v)}
-                    className={`relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl border p-2 transition-all duration-150 active:scale-95 ${
+                    className={`relative flex cursor-pointer flex-col items-center gap-1 rounded-2xl border p-2 transition-all active:scale-95 ${
                       active
-                        ? 'border-amber-300 bg-gradient-to-b from-amber-400/25 via-fuchsia-500/20 to-[#140926] shadow-[0_0_18px_-4px_rgba(251,191,36,0.75)]'
-                        : 'border-white/10 bg-white/[0.04] hover:border-white/25 hover:bg-white/[0.08]'
+                        ? 'border-[#0095f6] bg-[#0095f6]/10'
+                        : 'border-[#dbdbdb] bg-[#fafafa] hover:bg-[#efefef] dark:border-[#262626] dark:bg-[#1a1a1a] dark:hover:bg-[#262626]'
                     }`}
                   >
-                    <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/50 text-emerald-300">
+                    <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/50 text-white">
                       <Play className="h-2.5 w-2.5 fill-current" />
                     </span>
-                    <div className="h-14 w-full overflow-hidden rounded-xl">
+                    <div className="h-12 w-full overflow-hidden rounded-xl bg-black/90">
                       <GiftThumb amount={v} />
                     </div>
-                    <p className="truncate w-full text-center font-display text-[11px] font-bold text-white">
+                    <p className="w-full truncate text-center text-[11px] font-semibold text-black dark:text-white">
                       {meta.label}
                     </p>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300 tabular-nums">
+                    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-amber-500 tabular-nums">
                       <Coins className="h-2.5 w-2.5" />
                       {label}
                     </span>
@@ -675,18 +643,17 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
               })}
             </div>
 
-            {/* Bottom Balance & Send Bar */}
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-full border border-white/10 bg-black/40 p-1.5 pl-3">
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-full border border-[#dbdbdb] bg-[#fafafa] p-1.5 pl-3.5 dark:border-[#262626] dark:bg-[#1a1a1a]">
               <div className="flex min-w-0 items-center gap-2">
-                <Coins className="h-4 w-4 shrink-0 text-amber-400" />
-                <span className="truncate font-mono text-xs font-bold text-amber-200 tabular-nums">
+                <Coins className="h-4 w-4 shrink-0 text-amber-500" />
+                <span className="truncate font-mono text-xs font-semibold text-black tabular-nums dark:text-white">
                   {Number(me.coins).toLocaleString('en-IN')}
                 </span>
               </div>
               <button
                 disabled={!selectedRecipient || sendingGift}
                 onClick={sendGift}
-                className="flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-400 px-6 font-display text-sm font-extrabold text-[#2b0938] shadow-lg shadow-amber-500/35 transition-transform hover:brightness-105 active:scale-95 disabled:opacity-45"
+                className="flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-[#0095f6] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1877f2] active:scale-95 disabled:opacity-45"
               >
                 <Gift className="h-4 w-4" />
                 {sendingGift ? 'Sending…' : `Send ${GIFTS[giftAmount]}`}
@@ -696,16 +663,16 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
         </>
       )}
 
-      {/* More Options Drawer */}
+      {/* Room Options Sheet (Sound toggle, Seat info, Invite, Share, Leave) */}
       {moreOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm anim-fade-in">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 backdrop-blur-[2px] anim-fade-in">
           <div className="ms-glass-strong w-full max-w-md space-y-3 p-5 anim-sheet-up">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-white">Room Controls</h3>
+              <h3 className="text-base font-semibold text-black dark:text-white">Room Controls</h3>
               <button
                 aria-label="Close"
                 onClick={() => setMoreOpen(false)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#737373] hover:bg-[#f5f5f5] dark:text-[#a8a8a8] dark:hover:bg-[#262626]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -716,34 +683,45 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
                 {mine.muted ? ' · muted by host' : ''}
               </p>
             )}
-            <div className="grid grid-cols-2 gap-2.5">
+            <button
+              className="btn-ghost w-full"
+              onClick={() => {
+                offRef.current = !off
+                audio.current?.querySelectorAll('audio').forEach(a => (a.muted = !off))
+                setOff(!off)
+                setMoreOpen(false)
+              }}
+            >
+              {off ? <Volume2 className="h-4 w-4 text-[#0095f6]" /> : <VolumeX className="h-4 w-4" />}
+              {off ? 'Turn Sound On' : 'Turn Sound Off'}
+            </button>
+            <div className="grid grid-cols-2 gap-2">
               <button
-                className="btn-sm min-h-[44px]"
+                className="btn-sm min-h-[42px]"
                 onClick={() => {
                   inviteFriends()
                   setMoreOpen(false)
                 }}
               >
-                <UserPlus className="h-4 w-4 text-amber-300" />
-                Invite friends
+                <UserPlus className="h-4 w-4 text-[#0095f6]" />
+                Invite Friends
               </button>
               <button
-                className="btn-sm min-h-[44px]"
+                className="btn-sm min-h-[42px]"
                 onClick={() => {
                   shareToWorld()
                   setMoreOpen(false)
                 }}
               >
-                <Sparkles className="h-4 w-4 text-amber-300" />
+                <Sparkles className="h-4 w-4 text-[#0095f6]" />
                 World Chat
               </button>
             </div>
             <button
               className="btn-danger w-full"
-              onClick={async () => {
+              onClick={() => {
                 setMoreOpen(false)
-                await act('leave')
-                exit()
+                leaveRoom()
               }}
             >
               <LogOut className="h-4 w-4" />
@@ -755,7 +733,7 @@ export default function Room({ me, id, seat: autoSeat, exit }) {
 
       {/* Inspect Profile Modal */}
       {view && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center anim-fade-in">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
           <div className="ms-glass-strong max-h-[88dvh] w-full max-w-md overflow-y-auto p-4 anim-sheet-up">
             <Profile me={me} id={view} close={() => setView(undefined)} />
           </div>

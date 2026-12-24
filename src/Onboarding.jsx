@@ -58,36 +58,29 @@ export default function Onboarding({ done }) {
 
   return (
     <div className="ms-stage flex items-center justify-center p-4 py-8 sm:p-6">
-      <div className="ms-ambient">
-        <div className="anim-glow pointer-events-none absolute -top-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-violet-600/30 blur-[96px]" />
-        <div className="pointer-events-none absolute bottom-0 right-0 h-72 w-72 rounded-full bg-amber-400/15 blur-[96px]" />
-      </div>
-
       <form
         onSubmit={save}
-        className="ms-glass-strong relative z-10 mx-auto w-full max-w-md space-y-5 p-6 sm:p-7 anim-fade-up"
+        className="ms-glass relative z-10 mx-auto w-full max-w-md space-y-5 p-6 anim-fade-up"
       >
         <div className="space-y-1 text-center">
-          <h1 className="ms-gold-text font-display text-2xl font-extrabold sm:text-3xl">
-            Set up your profile
-          </h1>
-          <p className="text-xs text-white/60">
-            Personalize your identity before entering the stage
+          <h1 className="text-2xl font-bold text-black dark:text-white">Set up your profile</h1>
+          <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+            Personalize your account before joining rooms
           </p>
         </div>
 
         <label className="group mx-auto flex w-fit cursor-pointer flex-col items-center gap-2">
-          <span className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400/60 bg-[#0b071d]/80 shadow-[0_12px_30px_-10px_rgba(251,191,36,0.45)] transition-transform duration-150 group-hover:scale-105 group-active:scale-95">
+          <span className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-[#dbdbdb] bg-[#efefef] dark:border-[#262626] dark:bg-[#1a1a1a]">
             {previewUrl ? (
               <img src={previewUrl} alt="Avatar preview" className="h-full w-full object-cover" />
             ) : (
-              <UserRound className="h-10 w-10 text-white/50" />
+              <UserRound className="h-10 w-10 text-[#737373] dark:text-[#a8a8a8]" />
             )}
-            <span className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-black shadow-md">
+            <span className="absolute bottom-1 right-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#0095f6] text-white shadow">
               <Camera className="h-3.5 w-3.5" />
             </span>
           </span>
-          <span className="text-xs font-semibold text-amber-300">Add photo (optional)</span>
+          <span className="text-xs font-semibold text-[#0095f6]">Add photo (optional)</span>
           <input
             type="file"
             accept="image/*"
@@ -98,13 +91,13 @@ export default function Onboarding({ done }) {
 
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-white/70">Display name</label>
+            <label className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">Display name</label>
             <input {...bind('name')} placeholder="Your name" required maxLength={30} />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-white/70">Gender</label>
+              <label className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">Gender</label>
               <select {...bind('gender')} aria-label="Gender">
                 <option value="male">Male</option>
                 <option value="female">Female</option>
@@ -112,19 +105,19 @@ export default function Onboarding({ done }) {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-white/70">Date of birth</label>
+              <label className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">Date of birth</label>
               <input {...bind('dob')} type="date" required />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-white/70">Bio</label>
+            <label className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">Bio</label>
             <textarea {...bind('bio')} placeholder="Tell people a little about yourself" maxLength={150} />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-white/70">Country</label>
+              <label className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">Country</label>
               <select
                 {...bind('country')}
                 aria-label="Country"
@@ -138,7 +131,7 @@ export default function Onboarding({ done }) {
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-white/70">State</label>
+              <label className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">State</label>
               <select {...bind('state')} aria-label="State">
                 <option value="">Select state</option>
                 {State.getStatesOfCountry(f.country).map(s => (
@@ -148,22 +141,22 @@ export default function Onboarding({ done }) {
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white transition-colors hover:bg-white/[0.08]">
+          <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#dbdbdb] bg-[#fafafa] px-4 py-3 text-sm text-black dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white">
             <span className="flex items-center gap-2.5 font-medium">
-              <Lock className="h-4 w-4 text-amber-400" />
+              <Lock className="h-4 w-4 text-[#0095f6]" />
               Private account
             </span>
             <input
               type="checkbox"
               checked={f.private}
               onChange={e => set({ ...f, private: e.target.checked })}
-              className="h-4 w-4 accent-amber-400"
+              className="h-4 w-4 accent-[#0095f6]"
             />
           </label>
 
           {localStorage.getItem('ref') ? (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm font-medium text-amber-200">
-              <Gift className="h-4 w-4 shrink-0 text-amber-400" />
+            <div className="flex items-center gap-2 rounded-xl border border-[#0095f6]/30 bg-[#0095f6]/10 px-4 py-3 text-sm font-medium text-black dark:text-white">
+              <Gift className="h-4 w-4 shrink-0 text-[#0095f6]" />
               <span>Referral applied: {f.ref}</span>
             </div>
           ) : (
@@ -173,7 +166,7 @@ export default function Onboarding({ done }) {
 
         <button className="btn" disabled={busy}>
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-          Save profile &amp; enter
+          Save Profile &amp; Enter
         </button>
 
         <p role="alert" className="ms-alert text-center">

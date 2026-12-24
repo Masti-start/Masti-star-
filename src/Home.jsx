@@ -5,33 +5,25 @@ import {
   Camera,
   Check,
   ChevronRight,
-  Coins,
-  Copy,
-  Crown,
   Gamepad2,
-  Globe,
-  Handshake,
-  HelpCircle,
   Home as HomeIcon,
   ImagePlus,
-  LogOut,
   MessageCircle,
-  Package,
-  Pencil,
+  Mic,
+  Moon,
   Plus,
+  PlusCircle,
   Search,
   Send,
-  Share2,
   Sparkles,
-  Trophy,
-  User,
+  Sun,
   UserPlus,
   Wallet as WalletIcon,
   X,
 } from 'lucide-react'
-import { Country } from 'country-state-city'
 import { db } from './supabase'
-import { Frame, url } from './media'
+import { url } from './media'
+import { useTheme } from './theme'
 import Games from './Games'
 import { enablePush } from './push'
 import Rooms from './Rooms'
@@ -39,154 +31,20 @@ import Wallet from './Wallet'
 import Profile, { upload } from './Profile'
 import { Banner, WorldChat, Leaders } from './social'
 
-function MeHub({ me, openProfile, openWallet, openPage, openTab, themeOn, toggleTheme }) {
-  const [stats, setStats] = useState({ following: 0, followers: 0, posts: 0, uid: me.uid || '', country: me.country || '' })
-  const [copied, setCopied] = useState('')
-
-  useEffect(() => {
-    db.rpc('profile_view', { p_id: me.id }).then(({ data }) => {
-      if (data) {
-        setStats({
-          following: data.following ?? 0,
-          followers: data.followers ?? 0,
-          posts: data.posts ?? 0,
-          uid: data.uid ?? me.uid ?? '',
-          country: data.country ?? me.country ?? '',
-        })
-      }
-    })
-  }, [me.id])
-
-  const flag = Country.getCountryByCode((stats.country || '').toUpperCase())?.flag || ''
-
-  const menu = [
-    { label: 'Wallet', Icon: WalletIcon, tone: 'from-pink-300 to-rose-400 text-[#4a044e]', go: () => openWallet('VIP') },
-    { label: 'Top-up', Icon: Coins, tone: 'from-amber-200 to-yellow-400 text-[#451a03]', go: () => openWallet('Top-up') },
-    { label: 'Partner', Icon: Handshake, tone: 'from-teal-200 to-emerald-400 text-[#064e3b]', go: () => openWallet('Partner') },
-    { label: 'VIP', Icon: Crown, tone: 'from-violet-200 to-purple-400 text-[#2e1065]', go: () => openWallet('VIP') },
-    { label: 'My Items', Icon: Package, tone: 'from-sky-200 to-cyan-400 text-[#082f49]', go: () => openWallet('Assets') },
-    { label: 'Games', Icon: Gamepad2, tone: 'from-fuchsia-200 to-pink-400 text-[#4a044e]', go: () => openPage('Game') },
-    { label: 'World Chat', Icon: Globe, tone: 'from-indigo-200 to-blue-400 text-[#172554]', go: () => openTab('World Chat') },
-    { label: 'Ranking', Icon: Trophy, tone: 'from-orange-200 to-amber-400 text-[#431407]', go: () => openTab('Leaderboard') },
-    { label: 'New Post', Icon: Camera, tone: 'from-rose-200 to-pink-400 text-[#4c0519]', go: () => openPage('Post') },
-    { label: 'New Story', Icon: Sparkles, tone: 'from-yellow-200 to-orange-400 text-[#422006]', go: () => openPage('Story') },
-    { label: 'Invite', Icon: Share2, tone: 'from-emerald-200 to-teal-400 text-[#022c22]', go: () => {
-      navigator.clipboard?.writeText(`${location.origin}/?ref=${stats.uid || me.uid}`)
-      setCopied('Invite link copied!')
-      setTimeout(() => setCopied(''), 2200)
-    }},
-    { label: 'Help', Icon: HelpCircle, tone: 'from-slate-200 to-sky-300 text-[#0f172a]', go: () => openWallet('Help') },
-    { label: 'Edit Profile', Icon: Pencil, tone: 'from-amber-200 to-pink-300 text-[#3b0764]', go: openProfile },
-    { label: themeOn ? 'Theme ON' : 'Theme OFF', Icon: Sparkles, tone: themeOn ? 'from-amber-300 to-fuchsia-400 text-[#2e1065]' : 'from-slate-500 to-slate-600 text-white', go: toggleTheme },
-    { label: 'Sign Out', Icon: LogOut, tone: 'from-rose-300 to-red-400 text-[#450a0a]', go: () => db.auth.signOut() },
-  ]
-
-  return (
-    <div className="space-y-4 anim-fade-up">
-      {/* Top Me Header Banner (matching Screenshot 3) */}
-      <div className="relative overflow-visible rounded-3xl border border-white/15 bg-gradient-to-br from-[#4c1d95]/75 via-[#6b21a8]/55 to-[#155e75]/55 p-5 shadow-xl">
-        <button
-          onClick={openProfile}
-          className="flex w-full cursor-pointer items-center gap-4 text-left overflow-visible"
-        >
-          <div className="relative h-20 w-20 shrink-0 overflow-visible">
-            <img
-              src={me.avatar_url || '/logo.png'}
-              alt={me.name}
-              className="relative z-0 h-20 w-20 rounded-full object-cover ring-3 ring-amber-300/90 shadow-lg"
-            />
-            <Frame badge={me.equipped_frame} scale="scale-[1.9]" />
-          </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <h2 className="truncate font-display text-xl font-extrabold text-white ms-text-crisp">
-              {me.name}
-            </h2>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-white/90">
-              <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 px-2 py-0.5 font-display text-[11px] font-bold text-black">
-                Lv.{me.level || 1}
-              </span>
-              <span
-                onClick={e => {
-                  e.stopPropagation()
-                  navigator.clipboard?.writeText(String(stats.uid || ''))
-                  setCopied('ID copied!')
-                  setTimeout(() => setCopied(''), 2000)
-                }}
-                className="inline-flex items-center gap-1 font-mono hover:text-amber-300"
-              >
-                ID: {stats.uid}
-                <Copy className="h-3 w-3" />
-              </span>
-              {flag && <span className="text-sm leading-none">{flag}</span>}
-            </div>
-            <p className="font-mono text-xs font-bold text-amber-200 tabular-nums">
-              {Number(me.coins).toLocaleString('en-IN')} Coins
-            </p>
-          </div>
-          <ChevronRight className="h-5 w-5 shrink-0 text-white/80" />
-        </button>
-
-        {/* 3-Column Stats Row */}
-        <div className="mt-5 grid grid-cols-3 divide-x divide-white/15 border-t border-white/15 pt-3.5 text-center">
-          {[
-            ['Following', stats.following],
-            ['Followers', stats.followers],
-            ['Posts', stats.posts],
-          ].map(([label, val]) => (
-            <button
-              key={label}
-              onClick={openProfile}
-              className="cursor-pointer transition-opacity hover:opacity-80"
-            >
-              <p className="font-display text-lg font-extrabold text-white tabular-nums ms-text-crisp">
-                {val}
-              </p>
-              <p className="text-[11px] font-medium text-white/75">{label}</p>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {copied && <p className="ms-status text-center text-xs">{copied}</p>}
-
-      {/* 4-Column Icon Menu Card (matching Screenshot 3) */}
-      <div className="ms-glass p-4">
-        <div className="grid grid-cols-4 gap-x-2 gap-y-5">
-          {menu.map(({ label, Icon, tone, go }) => (
-            <button
-              key={label}
-              onClick={go}
-              className="group flex cursor-pointer flex-col items-center gap-1.5 text-center transition-transform duration-150 active:scale-90"
-            >
-              <span
-                className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${tone} shadow-md transition-transform group-hover:scale-105`}
-              >
-                <Icon className="h-6 w-6" />
-              </span>
-              <span className="line-clamp-2 text-[11px] font-semibold leading-tight text-white/90 ms-text-crisp">
-                {label}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export default function Home({ me, done }) {
+  const [theme, toggleTheme] = useTheme()
   const [page, setPage] = useState('Home')
-  const [tab, setTab] = useState('Popular')
+  const [tab, setTab] = useState('Rooms')
   const [walletTab, setWalletTab] = useState('VIP')
   const [jump, setJump] = useState()
   const [peer, setPeer] = useState()
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [plus, setPlus] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
   const [inRoom, setInRoom] = useState(false)
-  const [themeOn, setThemeOn] = useState(() => localStorage.getItem('ms_theme_fx') !== '0')
+  const [themeFx, setThemeFx] = useState(() => localStorage.getItem('ms_theme_fx') === '1')
 
-  const toggleTheme = () => {
-    setThemeOn(v => {
+  const toggleThemeFx = () => {
+    setThemeFx(v => {
       const next = !v
       localStorage.setItem('ms_theme_fx', next ? '1' : '0')
       return next
@@ -195,7 +53,7 @@ export default function Home({ me, done }) {
 
   const join = id => {
     setPage('Home')
-    setTab('Popular')
+    setTab('Rooms')
     setJump({ id })
   }
   const chat = p => {
@@ -206,29 +64,21 @@ export default function Home({ me, done }) {
     setWalletTab(t || 'VIP')
     setPage('Wallet')
   }
-  const openTab = t => {
-    setPage('Home')
-    setTab(t)
-  }
 
   const navItems = [
     { id: 'Home', label: 'Home', Icon: HomeIcon },
-    { id: 'Message', label: 'Message', Icon: MessageCircle },
+    { id: 'Message', label: 'Messages', Icon: MessageCircle },
+    { id: '+', label: 'Create', Icon: PlusCircle },
     { id: 'Game', label: 'Games', Icon: Gamepad2 },
-    { id: 'Me', label: 'Profile', Icon: User },
+    { id: 'Wallet', label: 'Wallet', Icon: WalletIcon },
   ]
 
   const themeSrc = url('theme')
 
   return (
     <div className="ms-stage">
-      {/* Base royal night gradient layer */}
-      <div className="ms-ambient">
-        <div className="ms-scrim" />
-      </div>
-
-      {/* Theme Animation Video floating ABOVE text & cards (pointer-events-none keeps 100% clickability!) */}
-      {themeOn && themeSrc && (
+      {/* Optional theme animation video in Dark Mode (non-blocking) */}
+      {theme === 'dark' && themeFx && themeSrc && (
         <video
           src={themeSrc}
           muted
@@ -236,65 +86,36 @@ export default function Home({ me, done }) {
           autoPlay
           playsInline
           aria-hidden="true"
-          className="ms-theme-over opacity-50"
+          className="ms-theme-over opacity-40"
         />
       )}
 
-      {/* Real-time rocket & room invite capsule banners */}
+      {/* Real-time rocket & room invite banners */}
       <Banner me={me} join={join} />
 
-      {/* Main App Shell */}
-      <div className="relative z-20 isolate flex min-h-dvh flex-col">
-        {/* Clean Discovery Top Bar (hidden inside full-screen Voice Room) */}
+      <div className="relative z-20 flex min-h-dvh flex-col">
+        {/* Clean Instagram-style Top Bar (hidden inside full-screen Voice Room) */}
         {!inRoom && (
-          <header className="sticky top-0 z-30 border-b border-white/10 bg-[#120726]/82 backdrop-blur-xl">
-            <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-2 px-3 sm:px-5">
+          <header className="sticky top-0 z-30 border-b border-[#dbdbdb] bg-white/95 backdrop-blur-md dark:border-[#262626] dark:bg-black/95">
+            <div className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between gap-3 px-4">
               {page === 'Home' ? (
                 <>
                   <button
-                    aria-label="Search rooms"
                     onClick={() => {
-                      setTab('Popular')
-                      setSearchOpen(true)
+                      setPage('Home')
+                      setTab('Rooms')
                     }}
-                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/[0.08] text-pink-300 transition-transform hover:bg-white/[0.15] active:scale-90"
+                    className="cursor-pointer whitespace-nowrap text-xl font-bold tracking-tight text-black dark:text-white"
                   >
-                    <Search className="h-5 w-5" />
+                    Masti Star
                   </button>
-
-                  <nav className="flex min-w-0 items-center justify-center gap-4 sm:gap-7">
-                    {['Popular', 'World Chat', 'Leaderboard'].map(t => {
-                      const active = t === tab
-                      const label = t === 'Leaderboard' ? 'Rank' : t
-                      return (
-                        <button
-                          key={t}
-                          onClick={() => setTab(t)}
-                          className={`relative cursor-pointer whitespace-nowrap py-1 font-display transition-all duration-150 ${
-                            active
-                              ? 'text-base font-extrabold text-white sm:text-lg ms-text-crisp'
-                              : 'text-sm font-semibold text-white/55 hover:text-white/85'
-                          }`}
-                        >
-                          {label}
-                          {active && (
-                            <span className="absolute inset-x-1 -bottom-0.5 h-[3px] rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-pink-400" />
-                          )}
-                        </button>
-                      )
-                    })}
-                  </nav>
-
                   <div className="flex shrink-0 items-center gap-1.5">
                     <button
-                      aria-label="Create room"
-                      onClick={() => {
-                        setTab('Popular')
-                        setCreateOpen(true)
-                      }}
-                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 to-teal-500 text-[#052e16] shadow-md transition-transform hover:scale-105 active:scale-90"
+                      aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                      onClick={toggleTheme}
+                      className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-black transition-colors hover:bg-[#f5f5f5] active:scale-95 dark:text-white dark:hover:bg-[#1a1a1a]"
                     >
-                      <Plus className="h-5 w-5 stroke-[2.5]" />
+                      {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
                     </button>
                     <button
                       aria-label="Notifications"
@@ -302,12 +123,23 @@ export default function Home({ me, done }) {
                         enablePush().catch(console.warn)
                         setPage('Bell')
                       }}
-                      className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/[0.08] text-amber-200 transition-transform hover:bg-white/[0.15] active:scale-90"
+                      className="relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-black transition-colors hover:bg-[#f5f5f5] active:scale-95 dark:text-white dark:hover:bg-[#1a1a1a]"
                     >
                       <BellIcon className="h-5 w-5" />
                       <span
                         aria-hidden="true"
-                        className="absolute right-2 top-2 h-2 w-2 rounded-full bg-amber-400 ring-2 ring-[#120726]"
+                        className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#0095f6] ring-2 ring-white dark:ring-black"
+                      />
+                    </button>
+                    <button
+                      aria-label="Open profile"
+                      onClick={() => setPage('Profile')}
+                      className="ml-0.5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95"
+                    >
+                      <img
+                        src={me.avatar_url || '/logo.png'}
+                        alt="My profile"
+                        className="h-8 w-8 rounded-full border border-[#dbdbdb] object-cover dark:border-[#262626]"
                       />
                     </button>
                   </div>
@@ -315,29 +147,27 @@ export default function Home({ me, done }) {
               ) : (
                 <>
                   <button
-                    aria-label="Back to Home"
-                    onClick={() => setPage(page === 'Profile' ? 'Me' : 'Home')}
-                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/[0.08] text-white transition-transform hover:bg-white/[0.16] active:scale-90"
+                    aria-label="Back"
+                    onClick={() => setPage('Home')}
+                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-black transition-colors hover:bg-[#f5f5f5] active:scale-95 dark:text-white dark:hover:bg-[#1a1a1a]"
                   >
                     <ArrowLeft className="h-5 w-5" />
                   </button>
-                  <p className="font-display text-base font-extrabold text-white ms-text-crisp">
-                    {page === 'Me'
-                      ? 'Profile'
-                      : page === 'Profile'
-                        ? 'My Profile'
-                        : page === 'Bell'
-                          ? 'Notifications'
-                          : page === 'Game'
-                            ? 'Games'
-                            : page}
-                  </p>
+                  <h1 className="truncate text-lg font-semibold text-black dark:text-white">
+                    {page === 'Message'
+                      ? 'Messages'
+                      : page === 'Bell'
+                        ? 'Notifications'
+                        : page === 'Game'
+                          ? 'Games'
+                          : page}
+                  </h1>
                   <button
-                    onClick={() => openWallet('Top-up')}
-                    className="flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-amber-400/35 bg-amber-400/15 px-3 py-1.5 font-mono text-xs font-bold text-amber-200 tabular-nums active:scale-95"
+                    aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                    onClick={toggleTheme}
+                    className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-black transition-colors hover:bg-[#f5f5f5] active:scale-95 dark:text-white dark:hover:bg-[#1a1a1a]"
                   >
-                    <Coins className="h-3.5 w-3.5 text-amber-300" />
-                    {Number(me.coins).toLocaleString('en-IN')}
+                    {theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
                   </button>
                 </>
               )}
@@ -345,19 +175,36 @@ export default function Home({ me, done }) {
           </header>
         )}
 
-        <main className={inRoom ? 'flex-1' : 'mx-auto w-full max-w-5xl flex-1 space-y-4 px-3 pt-3.5 pb-28 sm:px-5'}>
+        <main
+          className={
+            inRoom
+              ? 'flex-1'
+              : 'mx-auto w-full max-w-2xl flex-1 space-y-4 px-4 pt-4 pb-24'
+          }
+        >
           <div hidden={page !== 'Home'} className="space-y-4 anim-fade-in">
-            {!inRoom && tab === 'Popular' && <Stories />}
-            <div hidden={tab !== 'Popular'}>
+            {!inRoom && (
+              <nav className="ms-tabs">
+                {['Rooms', 'World Chat', 'Leaderboard'].map(t => (
+                  <button
+                    key={t}
+                    className={`ms-tab ${t === tab ? 'ms-tab-active' : ''}`}
+                    onClick={() => setTab(t)}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </nav>
+            )}
+
+            {!inRoom && tab === 'Rooms' && <Stories />}
+
+            <div hidden={tab !== 'Rooms'}>
               <Rooms
                 me={me}
                 jump={jump}
-                searchOpen={searchOpen}
-                setSearchOpen={setSearchOpen}
                 createOpen={createOpen}
                 setCreateOpen={setCreateOpen}
-                onOpenRanking={() => setTab('Leaderboard')}
-                onOpenGames={() => setPage('Game')}
                 onRoomChange={setInRoom}
               />
             </div>
@@ -365,80 +212,139 @@ export default function Home({ me, done }) {
             {!inRoom && tab === 'Leaderboard' && <Leaders />}
           </div>
 
-          {!inRoom && page === 'Me' && (
-            <MeHub
-              me={me}
-              openProfile={() => setPage('Profile')}
-              openWallet={openWallet}
-              openPage={setPage}
-              openTab={openTab}
-              themeOn={themeOn}
-              toggleTheme={toggleTheme}
-            />
-          )}
-
           {!inRoom && page === 'Profile' && (
-            <div className="mx-auto max-w-2xl anim-fade-up">
-              <Profile me={me} id={me.id} done={done} close={() => setPage('Me')} />
+            <div className="anim-fade-up">
+              <Profile
+                me={me}
+                id={me.id}
+                done={done}
+                theme={theme}
+                toggleTheme={toggleTheme}
+                themeFx={themeFx}
+                toggleThemeFx={toggleThemeFx}
+              />
             </div>
           )}
 
           {!inRoom && page === 'Message' && (
-            <div className="mx-auto max-w-2xl anim-fade-up">
+            <div className="anim-fade-up">
               <Messages key={peer?.id} me={me} start={peer} />
             </div>
           )}
 
           {!inRoom && page === 'Bell' && (
-            <div className="mx-auto max-w-2xl anim-fade-up">
+            <div className="anim-fade-up">
               <Bell join={join} />
             </div>
           )}
 
           {!inRoom && page === 'Wallet' && (
-            <div className="mx-auto max-w-2xl anim-fade-up">
+            <div className="anim-fade-up">
               <Wallet me={me} done={done} initialTab={walletTab} />
             </div>
           )}
 
           {!inRoom && page === 'Game' && (
-            <div className="mx-auto max-w-3xl anim-fade-up">
+            <div className="anim-fade-up">
               <Games />
             </div>
           )}
 
           {!inRoom && (page === 'Post' || page === 'Story') && (
-            <div className="mx-auto max-w-xl anim-fade-up">
+            <div className="anim-fade-up">
               <Compose key={page} story={page === 'Story'} close={() => setPage('Home')} />
             </div>
           )}
         </main>
 
-        {/* Clean Floating Bottom Navigation Bar (hidden inside full-screen Voice Room) */}
+        {/* Create Action Sheet (+) matching exact spec */}
+        {plus && !inRoom && (
+          <>
+            <button
+              aria-label="Close create menu"
+              onClick={() => setPlus(false)}
+              className="fixed inset-0 z-40 cursor-pointer bg-black/50 backdrop-blur-[2px] anim-fade-in"
+            />
+            <div className="fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-lg anim-sheet-up">
+              <div className="rounded-t-3xl border-t border-[#dbdbdb] bg-white pb-6 pt-2 shadow-2xl dark:border-[#262626] dark:bg-[#121212]">
+                <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#dbdbdb] dark:bg-[#363636]" />
+                <div className="flex items-center justify-between border-b border-[#dbdbdb] px-4 pb-3 dark:border-[#262626]">
+                  <h3 className="text-base font-semibold text-black dark:text-white">Create</h3>
+                  <button
+                    aria-label="Close"
+                    onClick={() => setPlus(false)}
+                    className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-[#737373] hover:bg-[#f5f5f5] dark:text-[#a8a8a8] dark:hover:bg-[#262626]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="divide-y divide-[#efefef] dark:divide-[#262626]">
+                  {[
+                    { label: 'Create Room', desc: 'Start a live voice room', Icon: Mic },
+                    { label: 'Story', desc: 'Share a 24-hour photo', Icon: Sparkles },
+                    { label: 'Post', desc: 'Add a photo to your profile', Icon: Camera },
+                  ].map(({ label, desc, Icon }) => (
+                    <button
+                      key={label}
+                      className="ms-row py-3.5"
+                      onClick={() => {
+                        setPlus(false)
+                        if (label === 'Create Room') {
+                          setPage('Home')
+                          setTab('Rooms')
+                          setCreateOpen(true)
+                        } else {
+                          setPage(label)
+                        }
+                      }}
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#efefef] text-black dark:bg-[#262626] dark:text-white">
+                        <Icon className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-black dark:text-white">{label}</p>
+                        <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">{desc}</p>
+                      </div>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[#737373] dark:text-[#a8a8a8]" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Exact 5-Icon Instagram Bottom Navigation (Home, Message, +, Games, Wallet) */}
         {!inRoom && (
-          <nav className="fixed inset-x-3 bottom-3 z-40 mx-auto max-w-md rounded-full border border-white/15 bg-[#120726]/88 px-2 py-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.75)] backdrop-blur-xl">
-            <div className="grid grid-cols-4 items-center">
+          <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#dbdbdb] bg-white pb-safe dark:border-[#262626] dark:bg-black">
+            <div className="mx-auto grid h-14 max-w-2xl grid-cols-5 items-center">
               {navItems.map(({ id, label, Icon }) => {
-                const active = id === page || (id === 'Me' && page === 'Profile')
+                const isPlus = id === '+'
+                const active = id === page
                 return (
                   <button
                     key={id}
+                    aria-label={label}
                     onClick={() => {
-                      setPeer(undefined)
-                      setPage(id)
+                      if (isPlus) {
+                        setPlus(v => !v)
+                      } else {
+                        setPlus(false)
+                        setPeer(undefined)
+                        setPage(id)
+                      }
                     }}
-                    className={`flex min-h-[46px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full transition-all duration-150 active:scale-90 ${
-                      active ? 'text-amber-300' : 'text-white/55 hover:text-white'
+                    className={`flex min-h-[44px] cursor-pointer items-center justify-center transition-all duration-150 active:scale-90 ${
+                      active || (isPlus && plus)
+                        ? 'text-black dark:text-white'
+                        : 'text-[#737373] hover:text-black dark:text-[#a8a8a8] dark:hover:text-white'
                     }`}
                   >
-                    <span
-                      className={`flex h-7 w-12 items-center justify-center rounded-full transition-all duration-150 ${
-                        active ? 'bg-gradient-to-r from-amber-400/25 to-pink-500/25' : ''
-                      }`}
-                    >
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <span className="text-[10px] font-bold tracking-tight">{label}</span>
+                    <Icon
+                      className={`h-6 w-6 transition-transform ${
+                        active ? 'stroke-[2.5]' : 'stroke-[1.75]'
+                      } ${isPlus && plus ? 'rotate-45' : ''}`}
+                    />
                   </button>
                 )
               })}
@@ -473,34 +379,25 @@ function Compose({ story, close }) {
 
   return (
     <div className="ms-glass space-y-4 p-5">
-      <div className="flex items-center justify-between border-b border-white/10 pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
-            {story ? <Sparkles className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
-          </div>
-          <h2 className="font-display text-lg font-bold text-white">
-            {story ? 'New Story' : 'New Post'}
-          </h2>
-        </div>
-        <button className="btn-sm rounded-full" onClick={close}>
+      <div className="flex items-center justify-between border-b border-[#dbdbdb] pb-3 dark:border-[#262626]">
+        <h2 className="text-base font-semibold text-black dark:text-white">
+          {story ? 'New Story' : 'New Post'}
+        </h2>
+        <button className="btn-sm" onClick={close}>
           <ArrowLeft className="h-3.5 w-3.5" />
           Back
         </button>
       </div>
       <label className="ms-upload-zone flex-col justify-center py-6 text-center">
         {preview ? (
-          <img
-            src={preview}
-            alt="Preview"
-            className="max-h-52 w-full rounded-xl object-contain"
-          />
+          <img src={preview} alt="Preview" className="max-h-60 w-full rounded-xl object-contain" />
         ) : (
           <div className="flex flex-col items-center gap-2">
             <span className="ms-empty-icon h-12 w-12">
               <ImagePlus className="h-5 w-5" />
             </span>
-            <p className="font-display text-sm font-bold text-white">Tap to select photo</p>
-            <p className="text-xs text-white/55">JPG, PNG or WebP</p>
+            <p className="text-sm font-semibold text-black dark:text-white">Tap to select photo</p>
+            <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">JPG, PNG or WebP</p>
           </div>
         )}
         <input
@@ -517,8 +414,8 @@ function Compose({ story, close }) {
         value={caption}
         onChange={e => setCaption(e.target.value)}
       />
-      <button className="btn rounded-full" disabled={!file || busy} onClick={share}>
-        {busy ? 'Sharing…' : story ? 'Share story' : 'Share post'}
+      <button className="btn" disabled={!file || busy} onClick={share}>
+        {busy ? 'Sharing…' : story ? 'Share Story' : 'Share Post'}
       </button>
       <p role="alert" className="ms-alert">
         {msg}
@@ -547,39 +444,39 @@ function Stories() {
         <button
           key={s.id}
           onClick={() => setOpen(s)}
-          className="flex shrink-0 cursor-pointer flex-col items-center gap-1 transition-transform duration-150 active:scale-95"
+          className="flex shrink-0 cursor-pointer flex-col items-center gap-1 transition-transform active:scale-95"
         >
-          <span className="rounded-full bg-gradient-to-tr from-pink-500 via-amber-400 to-violet-500 p-[2.5px] shadow-md">
+          <span className="rounded-full bg-gradient-to-tr from-[#feda75] via-[#d62976] to-[#4f5bd5] p-[2px]">
             <img
               src={s.a?.avatar_url || '/logo.png'}
               alt=""
-              className="h-14 w-14 rounded-full border-2 border-[#120726] object-cover"
+              className="h-14 w-14 rounded-full border-2 border-white object-cover dark:border-black"
             />
           </span>
-          <span className="max-w-16 truncate text-[11px] font-semibold text-white/90 ms-text-crisp">
+          <span className="max-w-16 truncate text-[11px] font-medium text-black dark:text-white">
             {s.a?.name || 'User'}
           </span>
         </button>
       ))}
       {open && (
         <button
-          className="fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center gap-3 bg-black/92 p-4 backdrop-blur-md anim-fade-in"
+          className="fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center gap-3 bg-black/95 p-4 anim-fade-in"
           onClick={() => setOpen(undefined)}
         >
-          <span className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white">
+          <span className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white">
             <X className="h-5 w-5" />
           </span>
           <img
             src={open.image}
             alt="Story"
-            className="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-2xl anim-scale-in"
+            className="max-h-[78vh] max-w-full rounded-2xl object-contain anim-scale-in"
           />
           {open.caption && (
-            <p className="max-w-md rounded-xl border border-white/10 bg-[#140d2b]/85 px-4 py-2 text-center text-sm font-medium text-white">
+            <p className="max-w-md rounded-xl bg-[#121212] px-4 py-2 text-center text-sm text-white">
               {open.caption}
             </p>
           )}
-          <span className="text-xs font-medium text-white/55">Tap anywhere to close</span>
+          <span className="text-xs text-[#a8a8a8]">Tap anywhere to close</span>
         </button>
       )}
     </div>
@@ -591,6 +488,7 @@ function Messages({ me, start }) {
   const [follows, setFollows] = useState([])
   const [peer, setPeer] = useState(start)
   const [tab, setTab] = useState('Primary')
+  const [query, setQuery] = useState('')
   const [text, setText] = useState('')
   const [msg, setMsg] = useState('')
 
@@ -599,7 +497,7 @@ function Messages({ me, start }) {
       (
         await db
           .from('dms')
-          .select('*, s:profiles!dms_sender_fkey(id,name), r:profiles!dms_receiver_fkey(id,name)')
+          .select('*, s:profiles!dms_sender_fkey(id,name,avatar_url), r:profiles!dms_receiver_fkey(id,name,avatar_url)')
           .order('id', { ascending: false })
           .limit(300)
       ).data?.reverse() || []
@@ -634,22 +532,24 @@ function Messages({ me, start }) {
 
   if (peer) {
     return (
-      <div className="ms-glass space-y-3 p-4">
-        <div className="flex items-center gap-3 border-b border-white/[0.08] pb-3">
-          <button className="btn-sm rounded-full" onClick={() => setPeer(undefined)}>
+      <div className="ms-glass flex min-h-[65dvh] flex-col overflow-hidden">
+        <div className="flex items-center gap-3 border-b border-[#dbdbdb] px-4 py-3 dark:border-[#262626]">
+          <button className="btn-sm" onClick={() => setPeer(undefined)}>
             <ArrowLeft className="h-3.5 w-3.5" />
             Back
           </button>
-          <h2 className="truncate font-display text-base font-bold text-white">{peer.name}</h2>
+          <img
+            src={peer.avatar_url || '/logo.png'}
+            alt=""
+            className="h-8 w-8 rounded-full border border-[#dbdbdb] object-cover dark:border-[#262626]"
+          />
+          <h2 className="truncate text-sm font-semibold text-black dark:text-white">{peer.name}</h2>
         </div>
-        <div className="max-h-[52vh] space-y-2 overflow-y-auto pr-1">
+        <div className="flex-1 space-y-2 overflow-y-auto p-4">
           {rows.filter(m => other(m)?.id === peer.id).length === 0 && (
-            <div className="py-10 text-center">
-              <div className="ms-empty-icon mx-auto mb-2 h-11 w-11">
-                <MessageCircle className="h-5 w-5" />
-              </div>
-              <p className="text-xs text-white/60">Say hello to start the conversation</p>
-            </div>
+            <p className="py-12 text-center text-xs text-[#737373] dark:text-[#a8a8a8]">
+              Say hello to start chatting
+            </p>
           )}
           {rows
             .filter(m => other(m)?.id === peer.id)
@@ -658,10 +558,10 @@ function Messages({ me, start }) {
               return (
                 <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <p
-                    className={`max-w-[82%] break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                    className={`max-w-[78%] break-words rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
                       mine
-                        ? 'rounded-br-sm bg-gradient-to-r from-amber-400 to-amber-500 font-medium text-black'
-                        : 'rounded-bl-sm border border-white/10 bg-white/[0.08] text-white'
+                        ? 'rounded-br-sm bg-[#0095f6] text-white'
+                        : 'rounded-bl-sm bg-[#efefef] text-black dark:bg-[#262626] dark:text-white'
                     }`}
                   >
                     {m.text}
@@ -670,26 +570,25 @@ function Messages({ me, start }) {
               )
             })}
         </div>
-        <div className="flex items-center gap-2 pt-1">
-          <input
-            className="field"
-            maxLength={500}
-            value={text}
-            placeholder="Write a message..."
-            onChange={e => setText(e.target.value)}
-          />
-          <button
-            className="btn-gold-sm min-h-[46px] shrink-0 rounded-full px-4"
-            disabled={!text.trim()}
-            onClick={send}
-          >
-            <Send className="h-4 w-4" />
-            Send
-          </button>
+        <div className="border-t border-[#dbdbdb] p-3 dark:border-[#262626]">
+          <div className="flex items-center gap-2">
+            <input
+              className="field rounded-full"
+              maxLength={500}
+              value={text}
+              placeholder="Message..."
+              onChange={e => setText(e.target.value)}
+            />
+            <button
+              className="btn-gold-sm min-h-[42px] shrink-0 rounded-full px-4"
+              disabled={!text.trim()}
+              onClick={send}
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </div>
+          {msg && <p role="alert" className="ms-alert mt-2">{msg}</p>}
         </div>
-        <p role="alert" className="ms-alert">
-          {msg}
-        </p>
       </div>
     )
   }
@@ -697,6 +596,7 @@ function Messages({ me, start }) {
   const chats = [...new Map(rows.filter(m => other(m)?.id).map(m => [other(m).id, m])).values()]
     .reverse()
     .filter(m => follows.includes(other(m).id) === (tab === 'Primary'))
+    .filter(m => !query.trim() || (other(m).name || '').toLowerCase().includes(query.toLowerCase()))
 
   return (
     <div className="space-y-3">
@@ -711,36 +611,56 @@ function Messages({ me, start }) {
           </button>
         ))}
       </div>
-      {chats.length === 0 && (
-        <div className="ms-empty anim-fade-in">
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373] dark:text-[#a8a8a8]" />
+        <input
+          className="field pl-10"
+          placeholder="Search conversations"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+        />
+      </div>
+
+      {chats.length === 0 ? (
+        <div className="ms-empty">
           <div className="ms-empty-icon">
             <MessageCircle className="h-6 w-6" />
           </div>
           <div>
-            <p className="font-display text-sm font-bold text-white">No messages yet</p>
-            <p className="mt-0.5 text-xs text-white/55">
+            <p className="text-sm font-semibold text-black dark:text-white">No messages yet</p>
+            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#a8a8a8]">
               Connect with friends in rooms or World Chat
             </p>
           </div>
         </div>
+      ) : (
+        <div className="ms-glass divide-y divide-[#efefef] overflow-hidden dark:divide-[#262626]">
+          {chats.map(m => {
+            const u = other(m)
+            return (
+              <button key={m.id} className="ms-row" onClick={() => setPeer(u)}>
+                {u.avatar_url ? (
+                  <img
+                    src={u.avatar_url}
+                    alt={u.name || ''}
+                    className="h-12 w-12 shrink-0 rounded-full border border-[#dbdbdb] object-cover dark:border-[#262626]"
+                  />
+                ) : (
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#0095f6]/15 text-base font-bold text-[#0095f6]">
+                    {(u.name || 'U')[0]?.toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-black dark:text-white">{u.name}</p>
+                  <p className="truncate text-xs text-[#737373] dark:text-[#a8a8a8]">{m.text}</p>
+                </div>
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#0095f6]" />
+              </button>
+            )
+          })}
+        </div>
       )}
-      <div className="space-y-2">
-        {chats.map(m => (
-          <button
-            key={m.id}
-            className="ms-card-interactive flex w-full cursor-pointer items-center gap-3 p-3.5 text-left"
-            onClick={() => setPeer(other(m))}
-          >
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600/80 to-fuchsia-600/80 font-display text-base font-bold text-white">
-              {(other(m).name || 'U')[0]?.toUpperCase()}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-display text-sm font-bold text-white">{other(m).name}</p>
-              <p className="truncate text-xs text-slate-300/85">{m.text}</p>
-            </div>
-          </button>
-        ))}
-      </div>
     </div>
   )
 }
@@ -762,64 +682,65 @@ function Bell({ join }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between px-1">
-        <h2 className="font-display text-xl font-bold text-white">Notifications</h2>
-        <span className="text-xs text-slate-400">{rows.length} recent</span>
+        <p className="text-sm font-semibold text-black dark:text-white">Recent Activity</p>
+        <span className="text-xs text-[#737373] dark:text-[#a8a8a8]">{rows.length} items</span>
       </div>
       <p role="status" className="ms-status">
         {msg}
       </p>
-      {rows.length === 0 && (
-        <div className="ms-empty anim-fade-in">
+      {rows.length === 0 ? (
+        <div className="ms-empty">
           <div className="ms-empty-icon">
             <BellIcon className="h-6 w-6" />
           </div>
           <div>
-            <p className="font-display text-sm font-bold text-white">You&apos;re all caught up</p>
-            <p className="mt-0.5 text-xs text-white/55">
+            <p className="text-sm font-semibold text-black dark:text-white">You&apos;re all caught up</p>
+            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#a8a8a8]">
               New invites, follows, and alerts appear here
             </p>
           </div>
         </div>
-      )}
-      <div className="space-y-2">
-        {rows.map(n => (
-          <div key={n.id} className="ms-glass space-y-2.5 p-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/12 text-amber-300">
-                <BellIcon className="h-4 w-4" />
+      ) : (
+        <div className="ms-glass divide-y divide-[#efefef] overflow-hidden dark:divide-[#262626]">
+          {rows.map(n => (
+            <div key={n.id} className="space-y-2.5 p-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0095f6]/12 text-[#0095f6]">
+                  <BellIcon className="h-4 w-4" />
+                </div>
+                <p className="flex-1 pt-1 text-sm leading-relaxed text-black dark:text-white">{n.text}</p>
               </div>
-              <p className="flex-1 pt-1 text-sm leading-relaxed text-white">{n.text}</p>
+              <div className="flex flex-wrap gap-2 pl-12">
+                {n.room_id && (
+                  <button className="btn-gold-sm" onClick={() => join(n.room_id)}>
+                    {n.text?.includes('invited') ? 'Accept invite' : 'Join room'}
+                  </button>
+                )}
+                {n.kind === 'request' && (
+                  <button
+                    className="btn-gold-sm"
+                    onClick={() => run(db.rpc('accept_follow', { p_from: n.actor }), 'Accepted')}
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Accept
+                  </button>
+                )}
+                {(n.kind === 'request' || n.kind === 'follow') && (
+                  <button
+                    className="btn-sm"
+                    onClick={() =>
+                      run(db.from('follows').insert({ followee: n.actor }), 'Follow sent')
+                    }
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Follow Back
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {n.room_id && (
-                <button className="btn-gold-sm rounded-full" onClick={() => join(n.room_id)}>
-                  {n.text?.includes('invited') ? 'Accept invite' : 'Join room'}
-                </button>
-              )}
-              {n.kind === 'request' && (
-                <button
-                  className="btn-gold-sm rounded-full"
-                  onClick={() => run(db.rpc('accept_follow', { p_from: n.actor }), 'Accepted')}
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  Accept
-                </button>
-              )}
-              {(n.kind === 'request' || n.kind === 'follow') && (
-                <button
-                  className="btn-sm rounded-full"
-                  onClick={() =>
-                    run(db.from('follows').insert({ followee: n.actor }), 'Follow sent')
-                  }
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  Follow Back
-                </button>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

@@ -35,11 +35,6 @@ function GoogleIcon() {
 function StageShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="ms-stage flex items-center justify-center p-4 sm:p-6">
-      <div className="ms-ambient">
-        <div className="anim-glow pointer-events-none absolute -top-24 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-violet-600/30 blur-[96px]" />
-        <div className="anim-glow pointer-events-none absolute -bottom-24 right-[-10%] h-72 w-72 rounded-full bg-amber-400/20 blur-[96px]" />
-        <div className="pointer-events-none absolute bottom-1/3 left-[-8%] h-64 w-64 rounded-full bg-purple-600/15 blur-[88px]" />
-      </div>
       <div className="relative z-10 w-full">{children}</div>
     </div>
   )
@@ -79,33 +74,32 @@ function Login() {
 
   return (
     <StageShell>
-      <main className="mx-auto w-full max-w-md space-y-6 anim-fade-up">
+      <main className="mx-auto w-full max-w-sm space-y-5 anim-fade-up">
         <div className="space-y-2 text-center">
-          <div className="relative mx-auto w-fit">
-            <div className="anim-glow pointer-events-none absolute inset-2 rounded-full bg-amber-400/25 blur-2xl" />
-            <img
-              src="/logo.png"
-              alt="Masti Star"
-              className="anim-float relative mx-auto w-44 drop-shadow-[0_12px_28px_rgba(251,191,36,0.32)] sm:w-52"
-            />
-          </div>
-          <h1 className="ms-gold-text font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Live Voice, Royal Vibes
+          <img
+            src="/logo.png"
+            alt="Masti Star"
+            className="mx-auto w-28 rounded-2xl border border-[#dbdbdb] dark:border-[#262626]"
+          />
+          <h1 className="text-2xl font-bold tracking-tight text-black dark:text-white">
+            Masti Star
           </h1>
-          <p className="mx-auto max-w-xs text-sm leading-relaxed text-white/65">
-            Join audio rooms, gift your favorite hosts, and rise to the top of the leaderboard.
+          <p className="text-sm text-[#737373] dark:text-[#a8a8a8]">
+            Live Voice · Chat · Games
           </p>
         </div>
 
-        <section className="ms-glass-strong space-y-4 p-6 sm:p-7 anim-scale-in">
+        <section className="ms-glass space-y-4 p-6">
           <div className="space-y-1 text-center">
-            <h2 className="font-display text-xl font-bold text-white">Welcome to Masti Star</h2>
-            <p className="text-xs text-white/60">Sign in or create your account in seconds</p>
+            <h2 className="text-base font-semibold text-black dark:text-white">Sign in to continue</h2>
+            <p className="text-xs text-[#737373] dark:text-[#a8a8a8]">
+              Fast, passwordless sign-in with Google or email
+            </p>
           </div>
 
           {!isNative && (
             <button
-              className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-white/20 bg-white px-4 py-3 font-display text-sm font-bold text-[#130c2e] shadow-lg shadow-white/15 transition-all duration-150 ease-out hover:bg-slate-100 active:scale-95"
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-[#dbdbdb] bg-white px-4 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#f5f5f5] active:scale-[0.98] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-white dark:hover:bg-[#262626]"
               onClick={() =>
                 db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } })
               }
@@ -117,19 +111,19 @@ function Login() {
 
           {!isNative && (
             <div className="flex items-center gap-3">
-              <span className="h-px flex-1 bg-white/10" />
-              <span className="text-xs font-medium text-white/50">or use email</span>
-              <span className="h-px flex-1 bg-white/10" />
+              <span className="h-px flex-1 bg-[#dbdbdb] dark:bg-[#262626]" />
+              <span className="text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">OR</span>
+              <span className="h-px flex-1 bg-[#dbdbdb] dark:bg-[#262626]" />
             </div>
           )}
 
           <div className="space-y-3">
             <div className="relative">
-              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/45" />
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373] dark:text-[#a8a8a8]" />
               <input
                 className="field pl-10"
                 type="email"
-                placeholder="Enter your email address"
+                placeholder="Email address"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
               />
@@ -137,7 +131,7 @@ function Login() {
 
             {sent && (
               <div className="relative anim-fade-up">
-                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-amber-400" />
+                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0095f6]" />
                 <input
                   className="field pl-10 text-center font-mono text-base font-semibold tracking-[0.45em] tabular-nums"
                   inputMode="numeric"
@@ -146,14 +140,14 @@ function Login() {
                   value={code}
                   onChange={e => type(e.target.value)}
                 />
-                <p className="mt-1.5 text-center text-xs text-emerald-300/90">
-                  We sent a 6-digit verification code to your email.
+                <p className="mt-1.5 text-center text-xs text-[#0095f6]">
+                  Enter the 6-digit code sent to your email.
                 </p>
               </div>
             )}
 
             <button className="btn" disabled={!email || wait > 0} onClick={send}>
-              {wait ? `Resend code in ${wait}s` : sent ? 'Resend verification code' : 'Email me a code'}
+              {wait ? `Resend code in ${wait}s` : sent ? 'Resend code' : 'Send login code'}
             </button>
           </div>
 
@@ -161,10 +155,6 @@ function Login() {
             {msg}
           </p>
         </section>
-
-        <p className="text-center text-xs text-white/50">
-          Fast, passwordless sign-in · Secure rooms &amp; instant gifting
-        </p>
       </main>
     </StageShell>
   )
@@ -173,17 +163,10 @@ function Login() {
 function LoadingView() {
   return (
     <StageShell>
-      <div className="mx-auto flex max-w-xs flex-col items-center space-y-5 text-center anim-fade-in">
-        <div className="relative">
-          <div className="anim-glow pointer-events-none absolute inset-0 rounded-full bg-amber-400/25 blur-xl" />
-          <img src="/logo.png" alt="Masti Star" className="relative w-32" />
-        </div>
-        <div className="w-full space-y-2.5">
-          <div className="ms-skeleton mx-auto h-3 w-40" />
-          <div className="ms-skeleton h-12 w-full" />
-        </div>
-        <p className="flex items-center gap-2 text-xs font-medium text-white/70">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" />
+      <div className="mx-auto flex max-w-xs flex-col items-center space-y-4 text-center anim-fade-in">
+        <img src="/logo.png" alt="Masti Star" className="w-24 rounded-2xl border border-[#dbdbdb] dark:border-[#262626]" />
+        <p className="flex items-center gap-2 text-xs font-medium text-[#737373] dark:text-[#a8a8a8]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#0095f6]" />
           Loading Masti Star…
         </p>
       </div>
@@ -235,8 +218,8 @@ export default function App() {
       <StageShell>
         <main className="ms-glass-strong mx-auto max-w-sm space-y-3 p-6 text-center anim-scale-in">
           <img src="/logo.png" alt="Masti Star" className="mx-auto w-36" />
-          <h1 className="font-display text-lg font-bold text-white">Configuration required</h1>
-          <p className="text-sm text-slate-300">
+          <h1 className="font-display text-lg font-bold text-black dark:text-white">Configuration required</h1>
+          <p className="text-sm text-[#737373] dark:text-[#a8a8a8]">
             Missing Supabase configuration. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment.
           </p>
         </main>
@@ -247,8 +230,8 @@ export default function App() {
     return (
       <StageShell>
         <main className="ms-glass-strong mx-auto max-w-sm space-y-3 p-6 text-center anim-scale-in">
-          <ShieldAlert className="mx-auto h-10 w-10 text-rose-400" />
-          <p className="text-sm text-rose-100">{error}</p>
+          <ShieldAlert className="mx-auto h-10 w-10 text-rose-500 dark:text-rose-400" />
+          <p className="text-sm text-rose-600 dark:text-rose-200">{error}</p>
         </main>
       </StageShell>
     )
@@ -260,9 +243,9 @@ export default function App() {
     return (
       <StageShell>
         <main className="ms-glass-strong mx-auto max-w-sm space-y-3 p-6 text-center anim-scale-in">
-          <ShieldAlert className="mx-auto h-10 w-10 text-rose-400" />
-          <h1 className="font-display text-xl font-bold text-white">Account Suspended</h1>
-          <p className="text-sm text-slate-300">Your account is suspended</p>
+          <ShieldAlert className="mx-auto h-10 w-10 text-rose-500 dark:text-rose-400" />
+          <h1 className="font-display text-xl font-bold text-black dark:text-white">Account Suspended</h1>
+          <p className="text-sm text-[#737373] dark:text-[#a8a8a8]">Your account is suspended</p>
         </main>
       </StageShell>
     )

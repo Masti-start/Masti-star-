@@ -2,41 +2,53 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
-  --color-obsidian: #070514;
-  --color-royal: #130c2e;
-  --color-surface: #140d2b;
-  --color-gold: #fbbf24;
-  --color-gold-deep: #f59e0b;
-  --color-violet-luxe: #8b5cf6;
+  --color-brand: #0095f6;
+  --color-brand-hover: #1877f2;
+  --color-dark-bg: #000000;
+  --color-dark-card: #121212;
+  --color-dark-border: #262626;
+  --color-dark-muted: #a8a8a8;
+  --color-light-bg: #ffffff;
+  --color-light-card: #f5f5f5;
+  --color-light-border: #dbdbdb;
+  --color-light-muted: #737373;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #070514;
-    color: #f8fafc;
-    color-scheme: dark;
+    background-color: #ffffff;
+    color: #000000;
+    color-scheme: light;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  html.dark {
+    background-color: #000000;
+    color: #ffffff;
+    color-scheme: dark;
   }
 
   body {
     min-height: 100dvh;
-    background:
-      radial-gradient(ellipse 90% 60% at 50% -12%, rgba(139, 92, 246, 0.28), transparent 65%),
-      radial-gradient(ellipse 65% 50% at 96% 14%, rgba(168, 85, 247, 0.14), transparent 60%),
-      radial-gradient(ellipse 60% 45% at 4% 88%, rgba(251, 191, 36, 0.11), transparent 60%),
-      #070514;
-    background-attachment: fixed;
+    background-color: #ffffff;
+    color: #000000;
     overflow-x: hidden;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  html.dark body {
+    background-color: #000000;
+    color: #ffffff;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     text-wrap: balance;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
   }
 
   button, a, input, select, textarea {
@@ -48,134 +60,97 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid rgba(251, 191, 36, 0.78);
+    outline: 2px solid #0095f6;
     outline-offset: 2px;
   }
 }
 
 @layer components {
-  /* Dedicated isolated stage with rich royal night base so screen-blended theme FX glow vividly */
+  /* Clean Instagram-style App Stage (Dual Theme) */
   .ms-stage {
-    @apply relative isolate min-h-dvh w-full overflow-x-clip bg-[#0b0518];
+    @apply relative isolate min-h-dvh w-full overflow-x-clip bg-white text-black dark:bg-black dark:text-white;
   }
 
+  /* Subtle ambient layer kept empty/clean in Instagram design */
   .ms-ambient {
-    @apply pointer-events-none fixed inset-0 z-0 overflow-hidden;
-    background:
-      radial-gradient(ellipse 90% 52% at 50% -14%, rgba(168, 85, 247, 0.42), transparent 62%),
-      radial-gradient(ellipse 60% 45% at 96% 18%, rgba(236, 72, 153, 0.24), transparent 62%),
-      radial-gradient(ellipse 58% 44% at 4% 84%, rgba(251, 191, 36, 0.16), transparent 62%),
-      linear-gradient(180deg, #16092e 0%, #0b0518 48%, #070310 100%);
+    @apply pointer-events-none fixed inset-0 z-0 overflow-hidden bg-white dark:bg-black;
   }
 
   .ms-scrim {
     @apply pointer-events-none absolute inset-0;
-    background: radial-gradient(
-      ellipse 100% 70% at 50% 0%,
-      rgba(124, 58, 237, 0.12) 0%,
-      rgba(7, 3, 16, 0.28) 65%,
-      rgba(5, 2, 12, 0.55) 100%
-    );
   }
 
-  /* Theme animation overlay floating ABOVE text/cards without blocking any clicks */
+  /* Optional theme animation overlay strictly in Dark Mode without blocking clicks */
   .ms-theme-over {
     @apply pointer-events-none fixed inset-0 z-[35] h-full w-full object-cover mix-blend-screen;
   }
 
-  /* Subtle dark halo keeps white text crisp even when fireworks pass over it */
+  /* Readability helper */
   .ms-text-crisp {
-    text-shadow: 0 1px 8px rgba(4, 2, 12, 0.9), 0 0 2px rgba(4, 2, 12, 0.95);
+    @apply text-black dark:text-white;
   }
 
-  /* Ornate party room discovery rank borders */
-  .ms-rank-1 {
-    box-shadow:
-      0 0 0 2.5px #fbbf24,
-      0 0 22px -2px rgba(251, 191, 36, 0.65),
-      inset 0 0 20px rgba(251, 191, 36, 0.2);
-  }
-  .ms-rank-2 {
-    box-shadow:
-      0 0 0 2.5px #67e8f9,
-      0 0 20px -2px rgba(56, 189, 248, 0.6),
-      inset 0 0 18px rgba(103, 232, 249, 0.18);
-  }
-  .ms-rank-3 {
-    box-shadow:
-      0 0 0 2.5px #fb923c,
-      0 0 20px -2px rgba(249, 115, 22, 0.55),
-      inset 0 0 18px rgba(251, 146, 60, 0.18);
-  }
-
-  /* Immersive voice room stage backdrop */
-  .ms-room-stage {
-    background:
-      radial-gradient(ellipse 80% 42% at 50% 0%, rgba(124, 58, 237, 0.34), transparent 62%),
-      radial-gradient(ellipse 60% 36% at 88% 72%, rgba(236, 72, 153, 0.14), transparent 60%),
-      radial-gradient(ellipse 55% 35% at 10% 80%, rgba(251, 191, 36, 0.1), transparent 60%),
-      linear-gradient(180deg, #100622 0%, #070312 52%, #05020b 100%);
-  }
-
-  /* Clean party surfaces */
+  /* Primary Clean Card Surface */
   .ms-glass {
-    @apply rounded-2xl border border-white/10 bg-[#150b2b]/80 backdrop-blur-md shadow-[0_12px_32px_-14px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)];
+    @apply rounded-2xl border border-[#dbdbdb] bg-white dark:border-[#262626] dark:bg-[#121212];
   }
 
   .ms-glass-strong {
-    @apply rounded-3xl border border-white/15 bg-[#120826]/92 backdrop-blur-xl shadow-[0_22px_54px_-16px_rgba(0,0,0,0.88),inset_0_1px_0_rgba(255,255,255,0.12)];
+    @apply rounded-3xl border border-[#dbdbdb] bg-white shadow-[0_18px_48px_-14px_rgba(0,0,0,0.22)] dark:border-[#262626] dark:bg-[#121212] dark:shadow-[0_22px_54px_-16px_rgba(0,0,0,0.92)];
   }
 
   .ms-card-interactive {
-    @apply rounded-2xl border border-white/10 bg-[#150b2b]/80 backdrop-blur-md shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.07)] transition-all duration-150 ease-out hover:border-amber-400/45 hover:bg-[#1e103c]/88 hover:shadow-[0_14px_34px_-12px_rgba(168,85,247,0.32)] active:scale-[0.98];
+    @apply rounded-2xl border border-[#dbdbdb] bg-white transition-colors duration-150 ease-out hover:bg-[#fafafa] active:scale-[0.99] dark:border-[#262626] dark:bg-[#121212] dark:hover:bg-[#1a1a1a];
   }
 
+  /* Highlighted VIP / Spotlight Card (matches warm light cream & sleek dark charcoal in spec) */
   .ms-gold-card {
-    @apply rounded-2xl border border-amber-400/35 bg-gradient-to-br from-[#2b1556]/88 via-[#170c32]/90 to-[#2f1a0a]/88 backdrop-blur-md shadow-[0_16px_42px_-12px_rgba(251,191,36,0.28),inset_0_1px_0_rgba(253,224,71,0.25)];
+    @apply rounded-2xl border border-amber-300/70 bg-gradient-to-b from-[#fffbeb] to-[#fef3c7] text-black dark:border-[#262626] dark:from-[#1c1917] dark:to-[#121212] dark:text-white;
   }
 
-  /* Empty State Card (icon-in-glow-circle) */
+  /* Empty State Card */
   .ms-empty {
-    @apply flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/10 bg-[#150b2b]/72 px-6 py-10 text-center backdrop-blur-md;
+    @apply flex flex-col items-center justify-center gap-3 rounded-2xl border border-[#dbdbdb] bg-[#fafafa] px-6 py-10 text-center dark:border-[#262626] dark:bg-[#121212];
   }
 
   .ms-empty-icon {
-    @apply flex h-14 w-14 items-center justify-center rounded-full border border-amber-400/25 bg-gradient-to-br from-violet-500/25 via-amber-400/12 to-transparent text-amber-300 shadow-[0_0_28px_-6px_rgba(251,191,36,0.45)];
+    @apply flex h-14 w-14 items-center justify-center rounded-full border border-[#dbdbdb] bg-white text-[#737373] dark:border-[#262626] dark:bg-[#1a1a1a] dark:text-[#a8a8a8];
   }
 
-  /* Inputs */
+  /* Clean Instagram-Style Inputs */
   .field {
-    @apply min-h-[46px] w-full rounded-xl border border-white/10 bg-[#0b071d]/85 px-4 py-3 text-sm font-medium text-white placeholder:text-white/40 [color-scheme:dark] transition-all duration-150 ease-out hover:border-white/25 focus:border-amber-400/70 focus:bg-[#130c2e]/95 focus:shadow-[0_0_0_3px_rgba(251,191,36,0.18)] focus:outline-none [&>option]:bg-[#130c2e] [&>option]:text-white;
+    @apply min-h-[44px] w-full rounded-xl border border-[#dbdbdb] bg-[#efefef] px-3.5 py-2.5 text-sm font-normal text-black placeholder:text-[#737373] transition-colors duration-150 focus:border-[#0095f6] focus:bg-white focus:outline-none dark:border-[#262626] dark:bg-[#121212] dark:text-white dark:placeholder:text-[#a8a8a8] dark:focus:border-[#0095f6] dark:focus:bg-[#1a1a1a] [&>option]:bg-white [&>option]:text-black dark:[&>option]:bg-[#121212] dark:[&>option]:text-white;
   }
 
   textarea.field {
     @apply min-h-[88px] resize-none;
   }
 
-  /* Buttons */
+  /* Primary Brand Button (#0095F6) */
   .btn {
-    @apply relative inline-flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 px-5 py-3 font-display text-sm font-bold tracking-wide text-black shadow-lg shadow-amber-500/25 transition-all duration-150 ease-out hover:brightness-105 hover:shadow-amber-400/35 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none disabled:hover:brightness-100;
+    @apply relative inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0095f6] px-5 py-2.5 text-sm font-semibold text-white transition-all duration-150 ease-out hover:bg-[#1877f2] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45;
   }
 
+  /* Secondary Flat Button (Instagram Edit Profile style) */
   .btn-ghost {
-    @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-md transition-all duration-150 ease-out hover:border-white/30 hover:bg-white/[0.12] active:scale-95 disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#dbdbdb] bg-[#efefef] px-4 py-2 text-sm font-semibold text-black transition-all duration-150 ease-out hover:bg-[#e4e4e4] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#262626] dark:bg-[#262626] dark:text-white dark:hover:bg-[#333333];
   }
 
   .btn-danger {
-    @apply inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-400/35 bg-rose-500/18 px-4 py-2 text-sm font-semibold text-rose-100 transition-all duration-150 ease-out hover:bg-rose-500/28 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2 text-sm font-semibold text-rose-600 transition-all duration-150 ease-out hover:bg-rose-500/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 dark:text-rose-400;
   }
 
   .btn-sm {
-    @apply inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/12 bg-white/[0.07] px-3 py-1.5 text-xs font-semibold text-white transition-all duration-150 ease-out hover:border-amber-400/45 hover:bg-white/[0.14] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dbdbdb] bg-[#efefef] px-3 py-1.5 text-xs font-semibold text-black transition-all duration-150 hover:bg-[#e4e4e4] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#262626] dark:bg-[#262626] dark:text-white dark:hover:bg-[#363636];
   }
 
   .btn-gold-sm {
-    @apply inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 px-3.5 py-1.5 font-display text-xs font-bold text-black shadow-md shadow-amber-500/25 transition-all duration-150 ease-out hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-[36px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#0095f6] px-3.5 py-1.5 text-xs font-semibold text-white transition-all duration-150 hover:bg-[#1877f2] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40;
   }
 
-  /* Segmented Capsule Pill Tabs */
+  /* Segmented Capsule Pill Tabs (exact spec: Rooms | World Chat | Leaderboard & Primary | General) */
   .ms-tabs {
-    @apply flex items-center gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-[#0e0820]/85 p-1.5 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.05)];
+    @apply flex items-center gap-1 overflow-x-auto rounded-full border border-[#dbdbdb] bg-[#efefef] p-1 dark:border-[#262626] dark:bg-[#121212];
     scrollbar-width: none;
   }
   .ms-tabs::-webkit-scrollbar {
@@ -183,25 +158,30 @@
   }
 
   .ms-tab {
-    @apply min-h-[38px] flex-1 cursor-pointer whitespace-nowrap rounded-xl px-3.5 py-1.5 font-display text-xs font-semibold text-white/65 transition-all duration-150 ease-out hover:bg-white/[0.06] hover:text-white active:scale-95;
+    @apply min-h-[36px] flex-1 cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#737373] transition-all duration-150 hover:text-black active:scale-95 dark:text-[#a8a8a8] dark:hover:text-white;
   }
 
   .ms-tab-active {
-    @apply bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 font-bold text-black shadow-md shadow-amber-500/25 hover:brightness-105 hover:text-black;
+    @apply bg-[#0095f6] text-white shadow-sm hover:text-white dark:bg-[#0095f6] dark:text-white dark:hover:text-white;
+  }
+
+  /* Instagram List Row */
+  .ms-row {
+    @apply flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#f5f5f5] active:bg-[#efefef] dark:hover:bg-[#1a1a1a] dark:active:bg-[#262626];
   }
 
   /* Alerts & Status Messages */
   .ms-alert {
-    @apply rounded-xl border border-rose-400/25 bg-rose-500/12 px-3.5 py-2.5 text-xs font-medium text-rose-100 empty:hidden;
+    @apply rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-700 empty:hidden dark:text-rose-200;
   }
 
   .ms-status {
-    @apply rounded-xl border border-emerald-400/25 bg-emerald-500/12 px-3.5 py-2.5 text-xs font-medium text-emerald-100 empty:hidden;
+    @apply rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-700 empty:hidden dark:text-emerald-200;
   }
 
   /* Shimmering Skeleton Loader */
   .ms-skeleton {
-    @apply relative overflow-hidden rounded-xl bg-white/[0.07];
+    @apply relative overflow-hidden rounded-xl bg-[#efefef] dark:bg-[#1c1c1c];
   }
   .ms-skeleton::after {
     content: "";
@@ -211,55 +191,57 @@
     background: linear-gradient(
       90deg,
       transparent 0%,
-      rgba(255, 255, 255, 0.11) 50%,
+      rgba(255, 255, 255, 0.14) 50%,
       transparent 100%
     );
     animation: ms-shimmer 1.4s ease-in-out infinite;
   }
 
-  /* Custom Upload Dropzone */
+  /* Upload Dropzone */
   .ms-upload-zone {
-    @apply flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-white/20 bg-[#0b071d]/70 px-4 py-3.5 text-left transition-all duration-150 ease-out hover:border-amber-400/55 hover:bg-[#160f30]/85 active:scale-[0.98];
+    @apply flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-[#dbdbdb] bg-[#fafafa] px-4 py-3.5 text-left transition-colors hover:border-[#0095f6] active:scale-[0.99] dark:border-[#363636] dark:bg-[#121212] dark:hover:border-[#0095f6];
   }
 
-  /* Rocket Progress Bar */
+  /* Progress Bar */
   .ms-progress {
-    @apply h-2.5 w-full overflow-hidden rounded-full bg-white/10;
+    @apply h-2 w-full overflow-hidden rounded-full bg-[#efefef] dark:bg-[#262626];
   }
   .ms-progress::-webkit-progress-bar {
-    background: rgba(255, 255, 255, 0.1);
+    background: transparent;
     border-radius: 9999px;
   }
   .ms-progress::-webkit-progress-value {
-    background: linear-gradient(90deg, #8b5cf6, #f59e0b, #fde047);
+    background: linear-gradient(90deg, #0095f6, #ec4899, #fbbf24);
     border-radius: 9999px;
     transition: width 300ms ease-out;
   }
   .ms-progress::-moz-progress-bar {
-    background: linear-gradient(90deg, #8b5cf6, #f59e0b, #fde047);
+    background: linear-gradient(90deg, #0095f6, #ec4899, #fbbf24);
     border-radius: 9999px;
   }
 
-  /* Metallic Gold Text */
+  /* Brand Heading Text */
   .ms-gold-text {
-    background: linear-gradient(120deg, #fef3c7 0%, #fbbf24 45%, #f59e0b 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    @apply text-black dark:text-white;
+  }
+
+  /* Immersive Voice Room Stage (follows Light & Dark Mode cleanly!) */
+  .ms-room-stage {
+    @apply bg-white text-black dark:bg-black dark:text-white;
   }
 
   /* GPU-Accelerated Animation Utilities */
   .anim-fade-up {
-    animation: ms-fade-up 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: ms-fade-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .anim-fade-in {
-    animation: ms-fade-in 0.24s ease-out both;
+    animation: ms-fade-in 0.2s ease-out both;
   }
   .anim-scale-in {
-    animation: ms-scale-in 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: ms-scale-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .anim-sheet-up {
-    animation: ms-sheet-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: ms-sheet-up 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
   }
   .anim-float {
     animation: ms-float 5.2s ease-in-out infinite;
@@ -278,7 +260,6 @@
   }
 }
 
-/* Sleek scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -287,84 +268,49 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(128, 128, 128, 0.28);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(251, 191, 36, 0.4);
+  background: rgba(0, 149, 246, 0.55);
 }
 
-/* Safe area helper for mobile bottom nav */
 .pb-safe {
-  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
 @keyframes ms-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes ms-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes ms-scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
 }
 
 @keyframes ms-sheet-up {
-  from {
-    opacity: 0;
-    transform: translateY(28px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes ms-shimmer {
-  100% {
-    transform: translateX(100%);
-  }
+  100% { transform: translateX(100%); }
 }
 
 @keyframes ms-float {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-7px);
-  }
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
 }
 
 @keyframes ms-glow-breathe {
-  0%, 100% {
-    opacity: 0.55;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.9;
-    transform: scale(1.06);
-  }
+  0%, 100% { opacity: 0.5; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.05); }
 }
 
 @keyframes ms-bell-swing {

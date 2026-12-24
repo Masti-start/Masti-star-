@@ -44,7 +44,7 @@ export const clip = e =>
         : `rocket_${e.data?.level}`
   )
 
-export const Frame = ({ badge, scale = 'scale-[1.85]', className = '' }) =>
+export const Frame = ({ badge, scale = 'scale-[1.6]', className = '' }) =>
   badge ? (
     <video
       src={url(`frame_${badge}`)}
@@ -53,7 +53,7 @@ export const Frame = ({ badge, scale = 'scale-[1.85]', className = '' }) =>
       autoPlay
       playsInline
       preload="metadata"
-      className={`pointer-events-none absolute inset-0 z-10 h-full w-full ${scale} object-contain mix-blend-screen drop-shadow-[0_0_12px_rgba(251,191,36,0.45)] ${className}`}
+      className={`pointer-events-none absolute inset-0 z-10 h-full w-full ${scale} object-contain mix-blend-screen ${className}`}
     />
   ) : null
 
