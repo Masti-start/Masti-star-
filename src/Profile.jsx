@@ -23,7 +23,6 @@ import {
 } from 'lucide-react'
 import { Country, State } from 'country-state-city'
 import { db } from './supabase'
-import { GAME_ASSETS } from './gameAssets'
 import MicPermissionPanel from './MicPermission'
 import {
   Backpack3D,
@@ -83,8 +82,8 @@ function ShowcaseTile({ title, videoKey, badge, onPreview }) {
         <ChromaVideo
           src={src}
           maxSize={260}
-          threshold={16}
-          softness={64}
+          threshold={22}
+          softness={52}
           darkBackdrop
           className="h-full w-full object-contain transition-transform duration-200 group-hover:scale-105"
         />
@@ -361,7 +360,7 @@ export default function Profile({
 
       {viewUserId && (
         <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/85 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
-          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[#faf7ff] p-2 shadow-2xl anim-sheet-up">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-black p-2 shadow-2xl anim-sheet-up">
             <Profile
               me={me}
               id={viewUserId}
@@ -652,20 +651,14 @@ export default function Profile({
   /* PROFILE SHOWCASE DETAIL VIEW (Exact Screenshots 10-10-45-208 & 10-10-37-788!) */
   return (
     <div className="space-y-4 pb-6 anim-fade-up">
-      {/* Pastel Cloud Banner Header with Back & Edit Pill */}
-      <div className="relative h-44 w-full overflow-hidden rounded-b-[30px]">
-        <img
-          src={p.banner || GAME_ASSETS.pastelCloudBg}
-          alt="Profile banner"
-          className="h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-white/40" />
+      {/* Pure Black Profile Banner Header (locked — no banner edit so avatar frame glows cleanly!) */}
+      <div className="relative h-36 w-full overflow-hidden rounded-b-[30px] bg-black">
         <div className="absolute inset-x-3 top-3 flex items-center justify-between">
           {(close || (own && isHub)) ? (
             <button
               aria-label="Back"
               onClick={() => (close ? close() : setDetailMode(false))}
-              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/85 text-[#2b1f3d] shadow backdrop-blur-sm active:scale-95"
+              className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-white/15 text-white shadow backdrop-blur-sm active:scale-95"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
@@ -675,9 +668,9 @@ export default function Profile({
           {own && (
             <button
               onClick={() => setEdit(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-white/90 px-4 py-1.5 font-display text-sm font-bold text-[#2b1f3d] shadow backdrop-blur-sm active:scale-95"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-amber-300/40 bg-white/15 px-4 py-1.5 font-display text-sm font-bold text-white shadow backdrop-blur-sm active:scale-95"
             >
-              <Pencil className="h-3.5 w-3.5 text-[#ec4899]" />
+              <Pencil className="h-3.5 w-3.5 text-[#fde047]" />
               Edit
             </button>
           )}
@@ -1051,7 +1044,6 @@ function Edit({ me, close }) {
     state: me.state || '',
     is_private: me.is_private,
     avatar_url: me.avatar_url,
-    banner_url: me.banner_url,
     link: me.link || '',
   })
   const [dob, setDob] = useState('')
@@ -1088,9 +1080,9 @@ function Edit({ me, close }) {
 
   const save = async () => {
     const body = { ...f, link: f.link || null }
+    delete body.banner_url
     if (!isVip) {
       delete body.link
-      delete body.banner_url
     }
     const { error } = await db.from('profiles').update(body).eq('id', me.id)
     if (error) return setMsg(error.message)
@@ -1168,25 +1160,11 @@ function Edit({ me, close }) {
         />
       </label>
       {isVip ? (
-        <div className="space-y-3">
-          <label className="ms-upload-zone">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#fce7f3] text-[#db2777]">
-              <ImagePlus className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-[#2b1f3d]">VIP Profile Banner</p>
-              <p className="truncate text-xs text-[#6e6082]">
-                {f.banner_url ? 'Tap to replace banner image' : 'Tap to upload a wide cover photo'}
-              </p>
-            </div>
-            <input type="file" accept="image/*" className="sr-only" onChange={pic('banner_url')} />
-          </label>
-          <input {...bind('link')} placeholder="https://your-link" />
-        </div>
+        <input {...bind('link')} placeholder="https://your-link" />
       ) : (
         <div className="flex items-center gap-2.5 rounded-2xl border border-[#efe5fa] bg-[#faf5ff] px-4 py-3 text-xs font-medium text-[#6e6082]">
           <Lock className="h-4 w-4 shrink-0 text-[#ec4899]" />
-          <span>Banner and custom link unlock with active VIP</span>
+          <span>Custom profile link unlocks with active VIP</span>
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">

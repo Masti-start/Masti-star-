@@ -124,7 +124,7 @@ function detectBgMode(data, w, h) {
     total++
     if (g > 75 && g > r * 1.25 && g > b * 1.25) greenHits++
     else if (b > 75 && b > r * 1.25 && b > g * 1.25) blueHits++
-    else if (r < 42 && g < 42 && b < 42) blackHits++
+    else if (r < 52 && g < 52 && b < 52) blackHits++
   }
 
   for (let y = 1; y < h - 1; y += stepY) {
@@ -470,8 +470,8 @@ export const Frame = memo(function Frame({
     <ChromaVideo
       src={src}
       maxSize={256}
-      threshold={14}
-      softness={64}
+      threshold={22}
+      softness={52}
       autoCrop
       radialHole
       darkBackdrop={dark}
@@ -571,7 +571,7 @@ export function Overlay({ src, label, muted, done }) {
         workCtx.clearRect(0, 0, w, h)
         workCtx.drawImage(video, 0, 0, w, h)
         const frame = workCtx.getImageData(0, 0, w, h)
-        applySmartChromaKey(frame.data, bgMode, 16, 62)
+        applySmartChromaKey(frame.data, bgMode, 22, 52)
         const outCtx = canvas.getContext('2d')
         if (outCtx) {
           outCtx.clearRect(0, 0, w, h)
@@ -622,7 +622,7 @@ export function Overlay({ src, label, muted, done }) {
   if (!src) return null
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-[60] flex flex-col items-center justify-center bg-black/92 anim-fade-in">
+    <div className="pointer-events-none fixed inset-0 z-[60] flex flex-col items-center justify-center bg-transparent anim-fade-in">
       {/* Hidden source video keeps playback, events & sound alive; shown only if canvas CORS fallback triggers */}
       <video
         ref={videoRef}
@@ -650,7 +650,7 @@ export function Overlay({ src, label, muted, done }) {
       )}
 
       {label && (
-        <div className="pointer-events-none fixed top-12 left-1/2 -translate-x-1/2 rounded-full border border-amber-300/50 bg-black/85 px-5 py-1.5 text-center shadow-[0_0_24px_rgba(250,204,21,0.35)]">
+        <div className="pointer-events-none fixed top-12 left-1/2 -translate-x-1/2 rounded-full border border-amber-300/60 bg-black/75 px-5 py-1.5 text-center shadow-[0_0_24px_rgba(250,204,21,0.4)] backdrop-blur-sm">
           <p className="whitespace-nowrap font-display text-sm font-bold text-[#fde68a]">
             {label}
           </p>
@@ -660,7 +660,7 @@ export function Overlay({ src, label, muted, done }) {
       <button
         aria-label="Skip animation"
         onClick={done}
-        className="pointer-events-auto fixed right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/25 bg-black/80 text-white/85 hover:text-white"
+        className="pointer-events-auto fixed right-4 top-4 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/65 text-white/90 backdrop-blur-sm hover:text-white"
       >
         <X className="h-4 w-4" />
       </button>

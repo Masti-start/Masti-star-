@@ -40,34 +40,108 @@ import { Banner, WorldChat, Leaders } from './social'
 import { CoinBurstOverlay, GoldBalancePill, emitCoinAnim } from './CoinFX'
 import LivePopups from './LivePopups'
 
-function DailyRewardModal({ onClose, done }) {
+const IST_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+const toIstDay = input => IST_DATE_FMT.format(new Date(input))
+const prevIstDay = dayStr => {
+  const dt = new Date(`${dayStr}T12:00:00+05:30`)
+  dt.setDate(dt.getDate() - 1)
+  return IST_DATE_FMT.format(dt)
+}
+
+function computeDailyStreak(dates) {
+  const today = toIstDay(Date.now())
+  const yesterday = prevIstDay(today)
+  const unique = [...new Set((dates || []).filter(Boolean).map(toIstDay))].sort().reverse()
+  const claimedToday = unique[0] === today
+
+  let streak = 0
+  let cursor = claimedToday ? today : yesterday
+  for (const d of unique) {
+    if (d === cursor) {
+      streak++
+      cursor = prevIstDay(cursor)
+    } else if (d < cursor) {
+      break
+    }
+  }
+
+  if (claimedToday) {
+    const completed = ((Math.max(1, streak) - 1) % 7) + 1
+    const nextDay = (completed % 7) + 1
+    return { claimedToday: true, completed, activeDay: nextDay, rawStreak: Math.max(1, streak) }
+  }
+  const completed = streak > 0 ? streak % 7 : 0
+  return { claimedToday: false, completed, activeDay: completed + 1, rawStreak: streak }
+}
+
+function DailyRewardModal({ me, onClose, done }) {
   const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [msg, setMsg] = useState('')
-  const [claimed, setClaimed] = useState(false)
+  const [state, setState] = useState({
+    claimedToday: false,
+    completed: 0,
+    activeDay: 1,
+    rawStreak: 0,
+  })
+
+  const refreshStreak = async () => {
+    setLoading(true)
+    const { data } = await db
+      .from('transactions')
+      .select('created_at')
+      .eq('user_id', me.id)
+      .eq('reason', 'daily')
+      .order('created_at', { ascending: false })
+      .limit(45)
+    const dates = (data || []).map(r => r.created_at)
+    const computed = computeDailyStreak(dates)
+    setState(computed)
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    refreshStreak()
+  }, [me?.id])
 
   const claim = async () => {
+    if (busy || state.claimedToday) return
     setBusy(true)
     setMsg('')
     const { error } = await db.rpc('claim', { p_what: 'daily' })
     setBusy(false)
     if (error) {
-      setMsg(error.message)
-    } else {
-      setClaimed(true)
-      setMsg('Daily 500,000 coins claimed!')
-      emitCoinAnim({ delta: 500000, label: 'Daily Reward' })
-      done?.()
+      if (String(error.message || '').toLowerCase().includes('already')) {
+        await refreshStreak()
+        setMsg('')
+      } else {
+        setMsg(error.message)
+      }
+      return
     }
+    setMsg(`Day ${state.activeDay} claimed! +500,000 coins added`)
+    emitCoinAnim({ delta: 500000, label: `Day ${state.activeDay} Reward` })
+    await refreshStreak()
+    done?.()
   }
 
   const days = [
-    ['Day 1', '500K'],
-    ['Day 2', '500K'],
-    ['Day 3', '500K'],
-    ['Day 4', '500K'],
-    ['Day 5', '500K'],
-    ['Day 6', '500K'],
+    { day: 1, amt: '500K' },
+    { day: 2, amt: '500K' },
+    { day: 3, amt: '500K' },
+    { day: 4, amt: '500K' },
+    { day: 5, amt: '500K' },
+    { day: 6, amt: '500K' },
   ]
+
+  const isDayDone = d => d <= state.completed
+  const isDayCurrent = d => d === state.activeDay
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[3px] anim-fade-in">
@@ -86,52 +160,115 @@ function DailyRewardModal({ onClose, done }) {
         <div className="text-center">
           <h2 className="font-display text-2xl font-bold text-[#2b1f3d]">Daily Reward</h2>
           <p className="mt-1 text-xs font-medium text-[#6e6082]">
-            Sign in daily to claim your 500,000 bonus coins
+            {state.claimedToday
+              ? `Streak: ${state.rawStreak} day${state.rawStreak === 1 ? '' : 's'} · Next up: Day ${state.activeDay}`
+              : `Day ${state.activeDay} ready · Claim 500,000 bonus coins`}
           </p>
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-2">
-          {days.map(([d, amt], idx) => {
-            const active = idx === 0
+          {days.map(({ day, amt }) => {
+            const doneDay = isDayDone(day)
+            const current = isDayCurrent(day)
             return (
               <div
-                key={d}
-                className={`flex flex-col items-center gap-1 rounded-2xl border-2 p-2.5 text-center ${
-                  active
-                    ? 'border-[#f472b6] bg-[#fdf2f8]'
-                    : 'border-[#efe5fa] bg-white'
+                key={day}
+                className={`relative flex flex-col items-center gap-1 rounded-2xl border-2 p-2.5 text-center transition-all ${
+                  doneDay
+                    ? 'border-emerald-400 bg-emerald-50'
+                    : current && !state.claimedToday
+                      ? 'border-[#f472b6] bg-[#fdf2f8] shadow-[0_0_16px_rgba(244,114,182,0.35)]'
+                      : current && state.claimedToday
+                        ? 'border-dashed border-amber-400 bg-amber-50'
+                        : 'border-[#efe5fa] bg-white'
                 }`}
               >
-                <span className="rounded-full bg-[#fce7f3] px-2 py-0.5 text-[10px] font-bold text-[#be185d]">
-                  {d}
+                <span
+                  className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    doneDay
+                      ? 'bg-emerald-500 text-white'
+                      : current && !state.claimedToday
+                        ? 'bg-[#ec4899] text-white'
+                        : current && state.claimedToday
+                          ? 'bg-amber-400 text-[#311600]'
+                          : 'bg-[#fce7f3] text-[#be185d]'
+                  }`}
+                >
+                  {doneDay ? (
+                    <>
+                      <Check className="h-2.5 w-2.5 stroke-[3]" />
+                      Day {day}
+                    </>
+                  ) : current ? (
+                    state.claimedToday ? `Next · D${day}` : `Today · D${day}`
+                  ) : (
+                    `Day ${day}`
+                  )}
                 </span>
-                <PinkCoinStack3D className="h-10 w-12" />
+                <PinkCoinStack3D className={`h-10 w-12 ${doneDay ? 'opacity-65' : ''}`} />
                 <span className="font-mono text-[11px] font-bold text-[#2b1f3d] tabular-nums">
-                  {amt}
+                  {doneDay ? 'Claimed' : amt}
                 </span>
               </div>
             )
           })}
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between rounded-2xl border-2 border-[#99f6e4] bg-gradient-to-r from-[#fce7f3] via-[#fdf2f8] to-[#ccfbf1] px-4 py-2.5">
+        <div
+          className={`mt-2.5 flex items-center justify-between rounded-2xl border-2 px-4 py-2.5 ${
+            isDayDone(7)
+              ? 'border-emerald-400 bg-emerald-50'
+              : isDayCurrent(7) && !state.claimedToday
+                ? 'border-[#f472b6] bg-gradient-to-r from-[#fce7f3] via-[#fdf2f8] to-[#ccfbf1] shadow-[0_0_16px_rgba(244,114,182,0.35)]'
+                : isDayCurrent(7) && state.claimedToday
+                  ? 'border-dashed border-amber-400 bg-amber-50'
+                  : 'border-[#99f6e4] bg-gradient-to-r from-[#fce7f3] via-[#fdf2f8] to-[#ccfbf1]'
+          }`}
+        >
           <div>
-            <span className="rounded-full bg-[#2dd4bf] px-2 py-0.5 text-[10px] font-bold text-[#05332d]">
-              Day 7 · Big Bonus
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                isDayDone(7)
+                  ? 'bg-emerald-500 text-white'
+                  : isDayCurrent(7)
+                    ? state.claimedToday
+                      ? 'bg-amber-400 text-[#311600]'
+                      : 'bg-[#ec4899] text-white'
+                    : 'bg-[#2dd4bf] text-[#05332d]'
+              }`}
+            >
+              {isDayDone(7) && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+              {isDayDone(7)
+                ? 'Day 7 · Claimed'
+                : isDayCurrent(7)
+                  ? state.claimedToday
+                    ? 'Next · Day 7 Big Bonus'
+                    : 'Today · Day 7 Big Bonus'
+                  : 'Day 7 · Big Bonus'}
             </span>
             <p className="mt-1 font-display text-base font-bold text-[#2b1f3d]">
-              Keep your streak alive!
+              {isDayDone(7) ? 'Cycle complete! Loop resets' : 'Keep your streak alive!'}
             </p>
           </div>
           <PinkCoinStack3D className="h-12 w-14 shrink-0" />
         </div>
 
-        <button className="btn mt-4" disabled={busy || claimed} onClick={claim}>
-          {claimed ? 'Claimed Today' : busy ? 'Claiming...' : 'Claim Now'}
+        <button
+          className="btn mt-4"
+          disabled={loading || busy || state.claimedToday}
+          onClick={claim}
+        >
+          {loading
+            ? 'Checking streak...'
+            : state.claimedToday
+              ? `Come back tomorrow · Day ${state.activeDay}`
+              : busy
+                ? 'Claiming...'
+                : `Claim Day ${state.activeDay} · 500K`}
         </button>
 
         {msg && (
-          <p className={`mt-2.5 text-center ${claimed ? 'ms-status' : 'ms-alert'}`}>
+          <p className={`mt-2.5 text-center ${state.claimedToday ? 'ms-status' : 'ms-alert'}`}>
             {msg}
           </p>
         )}
@@ -456,7 +593,7 @@ export default function Home({ me, done }) {
 
         {/* Daily Reward Modal (wired to real db.rpc('claim', { p_what: 'daily' })!) */}
         {dailyOpen && (
-          <DailyRewardModal onClose={() => setDailyOpen(false)} done={done} />
+          <DailyRewardModal me={me} onClose={() => setDailyOpen(false)} done={done} />
         )}
 
         {/* Quick Create Action Sheet */}
