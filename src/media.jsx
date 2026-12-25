@@ -14,13 +14,13 @@ export const GIFTS = {
 }
 
 export const GIFT_META = {
-  5000: { label: 'Spark', short: '5k' },
-  100000: { label: 'Crown', short: '100k' },
-  1000000: { label: 'Star Jet', short: '1M' },
-  10000000: { label: 'Royal Car', short: '10M' },
-  15000000: { label: 'Castle', short: '15M' },
-  50000000: { label: 'Dragon', short: '50M' },
-  100000000: { label: 'Galaxy', short: '100M' },
+  5000: { label: 'Moon Spark', short: '5k' },
+  100000: { label: 'Ruby Heart', short: '100k' },
+  1000000: { label: 'Gold Burst', short: '1M' },
+  10000000: { label: 'Royal Jet', short: '10M' },
+  15000000: { label: 'Mega Shower', short: '15M' },
+  50000000: { label: 'Cyber Bike', short: '50M' },
+  100000000: { label: 'Golden Angel', short: '100M' },
 }
 
 let assetsVersion = 0
