@@ -464,70 +464,233 @@ function Reports({ rpc }) {
   )
 }
 
-function Pay({ me, rpc }) {
+function Pay({ me, rpc, say }) {
+  const isAdmin = me.role === 'admin'
+  const [mode, setMode] = useState('send')
   const [uid, setUid] = useState('')
   const [amount, setAmount] = useState('')
+  const [reason, setReason] = useState('')
   const [found, setFound] = useState()
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
+  const loadUser = async cleanUid => {
+    if (isAdmin) {
+      const { data, error } = await db.rpc('admin_user_balance', { p_uid: +cleanUid }).maybeSingle()
+      if (!error) {
+        setFound(data ? { ...data, coins: Number(data.coins) } : null)
+        return
+      }
+    }
+    const { data } = await db.from('profiles').select('name,role').eq('uid', cleanUid).maybeSingle()
+    setFound(data || null)
+  }
+
   useEffect(() => {
     setFound(undefined)
     setConfirming(false)
-    if (uid.length === 6) {
-      db.from('profiles')
-        .select('name,role')
-        .eq('uid', uid)
-        .maybeSingle()
-        .then(({ data }) => setFound(data))
+    const clean = uid.replace(/\D/g, '')
+    if (clean.length === 6) {
+      loadUser(clean)
     }
-  }, [uid])
+  }, [uid, isAdmin])
 
-  const pay = async () => {
+  const numAmount = Number(amount || 0)
+  const hasBalance = found?.coins !== undefined && found?.coins !== null && Number.isFinite(Number(found.coins))
+  const curCoins = hasBalance ? Number(found.coins) : 0
+  const overBalance = mode === 'deduct' && hasBalance && numAmount > curCoins
+
+  const submit = async () => {
+    const clean = uid.replace(/\D/g, '')
     setBusy(true)
-    await rpc('staff_pay', { p_uid: +uid, p_amount: +amount })
+    if (mode === 'deduct') {
+      const { data, error } = await db.rpc('admin_deduct', {
+        p_uid: +clean,
+        p_amount: numAmount,
+        p_reason: reason.trim() || 'admin deduct',
+      })
+      if (error) {
+        say(error.message)
+      } else {
+        say('Done')
+        setFound(prev => (prev ? { ...prev, coins: Number(data) } : prev))
+        setReason('')
+        setAmount('')
+      }
+    } else {
+      await rpc('staff_pay', { p_uid: +clean, p_amount: numAmount })
+      setAmount('')
+      if (isAdmin) await loadUser(clean)
+    }
     setBusy(false)
     setConfirming(false)
-    setAmount('')
+  }
+
+  const pickFraction = pct => {
+    if (!hasBalance || found.coins <= 0) return
+    setAmount(String(pct === 1 ? found.coins : Math.floor(found.coins * pct)))
   }
 
   return (
     <div className="ms-glass mx-auto max-w-lg space-y-4 p-5">
-      <div>
-        <h2 className="font-display text-lg font-bold text-[#2b1f3d]">Send Gold Coins</h2>
+      <div className="space-y-1">
+        <h2 className="font-display text-lg font-bold text-[#2b1f3d]">
+          {mode === 'deduct' ? 'Deduct Gold Coins' : 'Send Gold Coins'}
+        </h2>
         <p className="text-xs text-[#6e6082]">
-          {me.role === 'admin' ? 'Admin unlimited balance' : 'Paid from your own coin balance'}
+          {mode === 'deduct'
+            ? 'Take back coins from any user wallet (logged in history)'
+            : isAdmin
+              ? 'Admin unlimited balance'
+              : 'Paid from your own coin balance'}
         </p>
       </div>
+
+      {isAdmin && (
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#f5ecff] p-1">
+          <button
+            type="button"
+            className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+              mode === 'send'
+                ? 'bg-white text-[#2b1f3d] shadow-sm'
+                : 'text-[#6e6082] hover:text-[#2b1f3d]'
+            }`}
+            onClick={() => {
+              setMode('send')
+              setConfirming(false)
+            }}
+          >
+            <ArrowUp className="h-3.5 w-3.5 text-emerald-600" />
+            Send Coins
+          </button>
+          <button
+            type="button"
+            className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+              mode === 'deduct'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-[#6e6082] hover:text-[#2b1f3d]'
+            }`}
+            onClick={() => {
+              setMode('deduct')
+              setConfirming(false)
+            }}
+          >
+            <ArrowDown className="h-3.5 w-3.5" />
+            Deduct Coins
+          </button>
+        </div>
+      )}
+
       <input
         className="field font-mono tracking-wider tabular-nums"
         inputMode="numeric"
-        placeholder="6-digit recipient UID"
+        maxLength={6}
+        placeholder="6-digit user UID"
         value={uid}
-        onChange={e => setUid(e.target.value)}
+        onChange={e => setUid(e.target.value.replace(/\D/g, ''))}
       />
+
       {found && (
-        <div className="flex items-center justify-between rounded-2xl border border-[#f9a8d4] bg-[#fdf2f8] px-4 py-2.5 text-sm">
-          <span className="font-bold text-[#2b1f3d]">{found.name}</span>
-          <span className="capitalize font-semibold text-[#db2777]">{found.role}</span>
+        <div className="space-y-1.5 rounded-2xl border border-[#f9a8d4] bg-[#fdf2f8] px-4 py-3 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-[#2b1f3d]">{found.name}</span>
+            <span className="capitalize font-semibold text-[#db2777]">{found.role}</span>
+          </div>
+          {hasBalance && (
+            <div className="flex items-center justify-between text-xs text-[#6e6082]">
+              <span>Current Balance</span>
+              <span className="font-mono font-bold text-amber-700 tabular-nums">
+                {Number(found.coins).toLocaleString('en-IN')} coins
+              </span>
+            </div>
+          )}
         </div>
       )}
+      {found === null && uid.length === 6 && (
+        <p className="text-xs font-semibold text-rose-600">No user found with UID {uid}</p>
+      )}
+
       <input
         className="field font-mono tabular-nums"
         inputMode="numeric"
-        placeholder="Coin amount"
+        placeholder={mode === 'deduct' ? 'Amount to deduct' : 'Coin amount'}
         value={amount}
         onChange={e => setAmount(e.target.value.replace(/\D/g, ''))}
       />
+
+      {mode === 'deduct' && hasBalance && found.coins > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {[
+            [0.25, '25%'],
+            [0.5, '50%'],
+            [1, 'All'],
+          ].map(([pct, label]) => (
+            <button
+              key={label}
+              type="button"
+              className="btn-ghost min-h-[32px] px-3 py-1 text-xs"
+              onClick={() => pickFraction(pct)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {mode === 'deduct' && (
+        <input
+          className="field"
+          maxLength={80}
+          placeholder="Reason (optional, e.g. Refund / Mistake payout)"
+          value={reason}
+          onChange={e => setReason(e.target.value)}
+        />
+      )}
+
+      {overBalance && (
+        <p className="text-xs font-semibold text-rose-600">
+          Amount exceeds user&apos;s balance ({Number(found.coins).toLocaleString('en-IN')} coins).
+        </p>
+      )}
+
       {confirming ? (
-        <div className="space-y-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <div
+          className={`space-y-3 rounded-2xl border p-4 text-sm ${
+            mode === 'deduct'
+              ? 'border-rose-300 bg-rose-50 text-rose-900'
+              : 'border-amber-300 bg-amber-50 text-amber-900'
+          }`}
+        >
           <p>
-            Send <b>{Number(amount).toLocaleString('en-IN')}</b> coins to <b>{found?.name}</b> (UID{' '}
-            {uid})?
+            {mode === 'deduct' ? (
+              <>
+                Deduct <b>{numAmount.toLocaleString('en-IN')}</b> coins from{' '}
+                <b>{found?.name}</b> (UID {uid})?
+              </>
+            ) : (
+              <>
+                Send <b>{numAmount.toLocaleString('en-IN')}</b> coins to <b>{found?.name}</b> (UID{' '}
+                {uid})?
+              </>
+            )}
           </p>
+          {hasBalance && (
+            <p className="font-mono text-xs tabular-nums opacity-85">
+              {Number(found.coins).toLocaleString('en-IN')} →{' '}
+              {(mode === 'deduct'
+                ? found.coins - numAmount
+                : found.coins + numAmount
+              ).toLocaleString('en-IN')}{' '}
+              coins
+            </p>
+          )}
           <div className="flex gap-2">
-            <button className="btn flex-1" disabled={busy} onClick={pay}>
-              Confirm transfer
+            <button
+              className={`${mode === 'deduct' ? 'btn-danger' : 'btn'} flex-1`}
+              disabled={busy}
+              onClick={submit}
+            >
+              {mode === 'deduct' ? 'Confirm deduct' : 'Confirm transfer'}
             </button>
             <button className="btn-ghost" onClick={() => setConfirming(false)}>
               Cancel
@@ -535,9 +698,13 @@ function Pay({ me, rpc }) {
           </div>
         </div>
       ) : (
-        <button className="btn" disabled={busy || !found || !amount} onClick={() => setConfirming(true)}>
+        <button
+          className={mode === 'deduct' ? 'btn-danger w-full' : 'btn'}
+          disabled={busy || !found || !numAmount || overBalance}
+          onClick={() => setConfirming(true)}
+        >
           <Coins className="h-4 w-4" />
-          Send coins
+          {mode === 'deduct' ? 'Deduct coins' : 'Send coins'}
         </button>
       )}
     </div>
@@ -579,21 +746,45 @@ function Staff({ rpc }) {
 function Log({ rpc }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [scope, setScope] = useState('all')
   const [rows, setRows] = useState([])
   useEffect(() => {
-    rpc('pay_log', { p_from: from || null, p_to: to || null }).then(d => setRows(d || []))
-  }, [from, to])
+    const fn = scope === 'all' ? 'admin_coin_log' : 'pay_log'
+    rpc(fn, { p_from: from || null, p_to: to || null }).then(d => setRows(d || []))
+  }, [from, to, scope])
   return (
     <div className="space-y-4">
-      <div className="ms-glass grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
-        <label className="space-y-1">
-          <span className="text-xs font-bold text-[#6e6082]">From</span>
-          <input type="date" aria-label="From" className="field" value={from} onChange={e => setFrom(e.target.value)} />
-        </label>
-        <label className="space-y-1">
-          <span className="text-xs font-bold text-[#6e6082]">To</span>
-          <input type="date" aria-label="To" className="field" value={to} onChange={e => setTo(e.target.value)} />
-        </label>
+      <div className="ms-glass space-y-3 p-4">
+        <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#f5ecff] p-1">
+          <button
+            type="button"
+            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+              scope === 'all' ? 'bg-white text-[#2b1f3d] shadow-sm' : 'text-[#6e6082]'
+            }`}
+            onClick={() => setScope('all')}
+          >
+            All Pay &amp; Deduct
+          </button>
+          <button
+            type="button"
+            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+              scope === 'employee' ? 'bg-white text-[#2b1f3d] shadow-sm' : 'text-[#6e6082]'
+            }`}
+            onClick={() => setScope('employee')}
+          >
+            Employee Payouts
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="space-y-1">
+            <span className="text-xs font-bold text-[#6e6082]">From</span>
+            <input type="date" aria-label="From" className="field" value={from} onChange={e => setFrom(e.target.value)} />
+          </label>
+          <label className="space-y-1">
+            <span className="text-xs font-bold text-[#6e6082]">To</span>
+            <input type="date" aria-label="To" className="field" value={to} onChange={e => setTo(e.target.value)} />
+          </label>
+        </div>
       </div>
       <div className="ms-glass divide-y divide-[#f2e8fc]">
         {rows.length === 0 && (
@@ -601,22 +792,33 @@ function Log({ rpc }) {
             <div className="ms-empty-icon">
               <FileText className="h-6 w-6" />
             </div>
-            <p className="font-display text-sm font-bold text-[#2b1f3d]">No payouts found</p>
+            <p className="font-display text-sm font-bold text-[#2b1f3d]">No records found</p>
             <p className="text-xs text-[#6e6082]">Try adjusting the date range above</p>
           </div>
         )}
-        {rows.map((r, i) => (
-          <div key={i} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-            <span className="text-[#6e6082]">
-              <b className="text-[#2b1f3d]">{r.staff}</b> sent{' '}
-              <b className="font-mono text-amber-600 tabular-nums">
-                {Number(r.amount).toLocaleString('en-IN')}
-              </b>{' '}
-              to UID <span className="font-mono text-[#2b1f3d] tabular-nums">{r.target_uid}</span>
-            </span>
-            <span className="text-xs text-[#8c7ba3]">{when(r.at)}</span>
-          </div>
-        ))}
+        {rows.map((r, i) => {
+          const isDeduct = r.action === 'deduct'
+          return (
+            <div key={i} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              <span className="text-[#6e6082]">
+                <b className="text-[#2b1f3d]">{r.staff}</b>{' '}
+                {isDeduct ? 'deducted' : 'sent'}{' '}
+                <b
+                  className={`font-mono tabular-nums ${
+                    isDeduct ? 'text-rose-600' : 'text-amber-600'
+                  }`}
+                >
+                  {isDeduct ? '-' : '+'}
+                  {Number(r.amount).toLocaleString('en-IN')}
+                </b>{' '}
+                {isDeduct ? 'from' : 'to'}{' '}
+                {r.target_name ? <b className="text-[#2b1f3d]">{r.target_name} </b> : null}
+                (UID <span className="font-mono text-[#2b1f3d] tabular-nums">{r.target_uid}</span>)
+              </span>
+              <span className="text-xs text-[#8c7ba3]">{when(r.at)}</span>
+            </div>
+          )
+        })}
       </div>
     </div>
   )
