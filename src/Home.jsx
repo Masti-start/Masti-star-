@@ -461,7 +461,7 @@ export default function Home({ me, done }) {
           }
         >
           {/* HOME (Mine | Popular | Discover) */}
-          <div hidden={page !== 'Home'} className="space-y-4 anim-fade-in">
+          <div hidden={page !== 'Home'} className="space-y-4">
             {!inRoom && tab === 'Mine' && (
               <div className="space-y-4">
                 <Stories onAdd={() => setPage('Story')} />

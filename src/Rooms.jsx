@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   BookOpen,
   ChevronRight,
@@ -751,51 +752,54 @@ export default function Rooms({
       </button>
 
       {/* Private Room Password Modal */}
-      {passModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[3px] anim-fade-in">
-          <div className="ms-glass-strong w-full max-w-sm space-y-4 p-5 anim-scale-in">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Lock className="h-4 w-4 text-[#ec4899]" />
-                <h3 className="truncate font-display text-lg font-bold text-[#2b1f3d]">
-                  {passModal.name}
-                </h3>
+      {passModal &&
+        createPortal(
+          <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[3px] anim-fade-in">
+            <div className="ms-glass-strong w-full max-w-sm space-y-4 p-5 anim-scale-in">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-[#ec4899]" />
+                  <h3 className="truncate font-display text-lg font-bold text-[#2b1f3d]">
+                    {passModal.name}
+                  </h3>
+                </div>
+                <button
+                  aria-label="Close"
+                  onClick={() => setPassModal(undefined)}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                aria-label="Close"
-                onClick={() => setPassModal(undefined)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-[#f4ecfc] text-[#6e6082]"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <input
+                className="field"
+                type="password"
+                placeholder="Enter room password"
+                value={pass}
+                onChange={e => setPass(e.target.value)}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <button className="btn" onClick={() => enter(passModal.id, true, pass)}>
+                  <Mic className="h-4 w-4" />
+                  Join
+                </button>
+                <button className="btn-ghost" onClick={() => enter(passModal.id, false, pass)}>
+                  <Eye className="h-4 w-4" />
+                  Inspect
+                </button>
+              </div>
+              {msg && <p role="alert" className="ms-alert">{msg}</p>}
             </div>
-            <input
-              className="field"
-              type="password"
-              placeholder="Enter room password"
-              value={pass}
-              onChange={e => setPass(e.target.value)}
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <button className="btn" onClick={() => enter(passModal.id, true, pass)}>
-                <Mic className="h-4 w-4" />
-                Join
-              </button>
-              <button className="btn-ghost" onClick={() => enter(passModal.id, false, pass)}>
-                <Eye className="h-4 w-4" />
-                Inspect
-              </button>
-            </div>
-            {msg && <p role="alert" className="ms-alert">{msg}</p>}
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* Create Room Bottom Sheet */}
-      {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 backdrop-blur-[3px] sm:items-center sm:p-4 anim-fade-in">
-          <div className="ms-glass-strong w-full max-w-md space-y-4 rounded-b-none p-5 pb-7 sm:rounded-b-[28px] sm:pb-5 anim-sheet-up">
-            <div className="mx-auto h-1.5 w-11 rounded-full bg-[#e6d8f7] sm:hidden" />
+      {createOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/55 backdrop-blur-[3px] sm:items-center sm:p-4 anim-fade-in">
+            <div className="ms-glass-strong max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-b-none p-5 pb-8 sm:rounded-b-[28px] sm:pb-5 anim-sheet-up">
+              <div className="mx-auto h-1.5 w-11 rounded-full bg-[#e6d8f7] sm:hidden" />
             <div className="flex items-center justify-between border-b border-[#f0e6fb] pb-3">
               <div className="flex items-center gap-2">
                 <Sparkles className="h-5 w-5 text-[#ec4899]" />
@@ -914,25 +918,28 @@ export default function Rooms({
               </>
             )}
             {msg && <p role="alert" className="ms-alert">{msg}</p>}
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
       {/* View Searched Person Profile Modal */}
-      {viewPersonId && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
-          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[#faf7ff] p-2 shadow-2xl anim-sheet-up">
-            <Profile
-              me={me}
-              id={viewPersonId}
-              chat={u => {
-                setViewPersonId(undefined)
-                chat?.(u)
-              }}
-              close={() => setViewPersonId(undefined)}
-            />
-          </div>
-        </div>
-      )}
+      {viewPersonId &&
+        createPortal(
+          <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/80 p-3 backdrop-blur-[2px] sm:items-center anim-fade-in">
+            <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[#faf7ff] p-2 shadow-2xl anim-sheet-up">
+              <Profile
+                me={me}
+                id={viewPersonId}
+                chat={u => {
+                  setViewPersonId(undefined)
+                  chat?.(u)
+                }}
+                close={() => setViewPersonId(undefined)}
+              />
+            </div>
+          </div>,
+          document.body
+        )}
     </section>
   )
 }
