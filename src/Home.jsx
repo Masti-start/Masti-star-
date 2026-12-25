@@ -353,6 +353,10 @@ export default function Home({ me, done }) {
       <LivePopups
         me={me}
         onAcceptGameInvite={inv => {
+          setCreateOpen(false)
+          setSearchOpen(false)
+          setDailyOpen(false)
+          setPlus(false)
           setIncomingInvite(inv)
           if (!inRoom) setPage('Game')
         }}

@@ -1,6 +1,8 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { ArrowLeft, Dice5, Footprints, Target } from 'lucide-react'
 import GameArena from './GameArena'
+
+const VALID_GAMES = new Set(['ludo', 'run', 'carrom'])
 
 export default function Games({
   me,
@@ -11,12 +13,16 @@ export default function Games({
   onBalanceChange,
 }) {
   const [game, setGame] = useState(
-    incomingInvite?.kind === 'ludo' ||
-      incomingInvite?.kind === 'run' ||
-      incomingInvite?.kind === 'carrom'
-      ? incomingInvite.kind
-      : null
+    incomingInvite?.kind && VALID_GAMES.has(incomingInvite.kind) ? incomingInvite.kind : null
   )
+
+  // Always jump straight into the invited game lobby when an invite is accepted,
+  // even if the player was already on the Games list or inside another game.
+  useEffect(() => {
+    if (incomingInvite?.kind && VALID_GAMES.has(incomingInvite.kind)) {
+      setGame(incomingInvite.kind)
+    }
+  }, [incomingInvite?.lobbyId, incomingInvite?.kind])
 
   if (game) {
     return (
@@ -33,11 +39,12 @@ export default function Games({
         </button>
 
         <GameArena
+          key={incomingInvite?.kind === game && incomingInvite?.lobbyId ? incomingInvite.lobbyId : game}
           me={me}
           kind={game}
           roomId={roomId}
           roomMembers={roomMembers}
-          incomingInvite={incomingInvite}
+          incomingInvite={incomingInvite?.kind === game ? incomingInvite : null}
           onBalanceChange={onBalanceChange}
           onExit={() => {
             setGame(null)

@@ -365,6 +365,10 @@
   animation: ms-bar-shrink 5s linear forwards;
 }
 
+.ms-shrink-10s {
+  animation: ms-bar-shrink 10s linear forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

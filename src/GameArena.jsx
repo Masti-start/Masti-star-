@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { db } from './supabase'
 import { emitCoinAnim, fmtCoins } from './CoinFX'
+import { broadcastGameInvite } from './gameInviteBus'
 import CarromBoard from './CarromBoard'
 
 export const STAKES = [
@@ -357,13 +358,16 @@ export default function GameArena({
   const [lobbyFullRejected, setLobbyFullRejected] = useState(false)
 
   const chRef = useRef(null)
-  const inviteChRef = useRef(null)
   const paidRef = useRef(false)
   const endStartedRef = useRef(false)
   const playersRef = useRef(players)
+  const stakeRef = useRef(stake)
   useEffect(() => {
     playersRef.current = players
   }, [players])
+  useEffect(() => {
+    stakeRef.current = stake
+  }, [stake])
 
   // Load followers for Invite panel
   useEffect(() => {
@@ -407,6 +411,13 @@ export default function GameArena({
           if (isCarrom && prev.length >= 2) return prev
           const assignedColor = isCarrom ? (prev.length === 0 ? 'white' : 'black') : payload.color
           const next = [...prev, { ...payload, color: assignedColor }]
+          if (isHost) {
+            chRef.current?.send({
+              type: 'broadcast',
+              event: 'host_state',
+              payload: { players: next, stake: stakeRef.current },
+            })
+          }
           if (isCarrom && next.length >= 2) {
             chRef.current?.send({
               type: 'broadcast',
@@ -415,6 +426,19 @@ export default function GameArena({
             })
           }
           return next
+        })
+      })
+      .on('broadcast', { event: 'host_state' }, ({ payload }) => {
+        if (!Array.isArray(payload?.players)) return
+        if (typeof payload?.stake === 'number') setStake(payload.stake)
+        setPlayers(prev => {
+          const map = new Map(prev.map(p => [p.id, p]))
+          payload.players.forEach(p => {
+            if (!p?.id) return
+            const existing = map.get(p.id)
+            map.set(p.id, existing ? { ...existing, ...p } : p)
+          })
+          return Array.from(map.values())
         })
       })
       .on('broadcast', { event: 'carrom_full' }, ({ payload }) => {
@@ -437,42 +461,48 @@ export default function GameArena({
         if (payload?.winnerColor) setCarromWinnerColor(payload.winnerColor)
         triggerEndCountdown()
       })
-      .subscribe()
 
-    const invCh = db.channel('ms-game-invites').subscribe()
     chRef.current = ch
-    inviteChRef.current = invCh
-
-    // If accepting an invite, verify 1v1 slot via DB for Carrom before deducting coins!
-    if (incomingInvite && !paidRef.current) {
-      if (isCarrom) {
-        db.from('game_lobby_players')
-          .select('user_id', { count: 'exact', head: true })
-          .eq('lobby_id', lobbyId)
-          .eq('accepted', true)
-          .then(({ count }) => {
-            if ((count || 0) >= 2) {
-              setLobbyFullRejected(true)
-              setMsg('Match Full! 1 vs 1 Carrom already has 2 players.')
-            } else {
-              handlePayAndJoin(Number(incomingInvite.stake || 0))
-            }
-          }, () => handlePayAndJoin(Number(incomingInvite.stake || 0)))
-      } else {
-        handlePayAndJoin(Number(incomingInvite.stake || 0))
+    let didJoin = false
+    const runInitialJoin = () => {
+      if (didJoin) return
+      didJoin = true
+      // If accepting an invite, verify 1v1 slot via DB for Carrom before deducting coins!
+      if (incomingInvite && !paidRef.current) {
+        if (isCarrom) {
+          db.from('game_lobby_players')
+            .select('user_id', { count: 'exact', head: true })
+            .eq('lobby_id', lobbyId)
+            .eq('accepted', true)
+            .then(({ count }) => {
+              if ((count || 0) >= 2) {
+                setLobbyFullRejected(true)
+                setMsg('Match Full! 1 vs 1 Carrom already has 2 players.')
+              } else {
+                handlePayAndJoin(Number(incomingInvite.stake || 0))
+              }
+            }, () => handlePayAndJoin(Number(incomingInvite.stake || 0)))
+        } else {
+          handlePayAndJoin(Number(incomingInvite.stake || 0))
+        }
+      } else if (isHost) {
+        db.rpc('game_create_lobby', {
+          p_id: lobbyId,
+          p_kind: kind,
+          p_stake: stake,
+          p_room: roomId,
+        }).then(() => {}, () => {})
       }
-    } else if (isHost) {
-      db.rpc('game_create_lobby', {
-        p_id: lobbyId,
-        p_kind: kind,
-        p_stake: stake,
-        p_room: roomId,
-      }).then(() => {}, () => {})
     }
 
+    ch.subscribe(status => {
+      if (status === 'SUBSCRIBED') runInitialJoin()
+    })
+    const fallbackTimer = window.setTimeout(runInitialJoin, 2500)
+
     return () => {
+      window.clearTimeout(fallbackTimer)
       db.removeChannel(ch)
-      db.removeChannel(invCh)
     }
   }, [lobbyId])
 
@@ -532,42 +562,38 @@ export default function GameArena({
     }
   }
 
-  const sendInvitePopup = (targetIds, amt = stake) => {
-    inviteChRef.current?.send({
-      type: 'broadcast',
-      event: 'invite',
-      payload: {
-        lobbyId,
-        kind,
-        gameLabel,
-        hostId: me.id,
-        hostName: me.name,
-        stake: amt,
-        roomId,
-        targets: targetIds,
-      },
+  const sendInvitePopup = async (targetIds, amt = stake) => {
+    return broadcastGameInvite({
+      lobbyId,
+      kind,
+      gameLabel,
+      hostId: me.id,
+      hostName: me.name,
+      stake: amt,
+      roomId,
+      targets: targetIds,
     })
   }
 
-  const inviteOne = userId => {
+  const inviteOne = async userId => {
     if (!userId || userId === me.id) return
     setInvitedIds(prev => (prev.includes(userId) ? prev : [...prev, userId]))
-    sendInvitePopup([userId], stake)
-    setMsg('Game invite sent (5s popup)!')
-    setTimeout(() => setMsg(''), 2200)
+    const ok = await sendInvitePopup([userId], stake)
+    setMsg(ok ? 'Game invite sent (10s Accept/Reject popup)!' : 'Could not send invite — please try again')
+    setTimeout(() => setMsg(''), 2500)
   }
 
-  const inviteAllRoom = () => {
+  const inviteAllRoom = async () => {
     const ids = roomMembers.map(m => m.user_id).filter(uid => uid !== me.id)
     if (!ids.length) return setMsg('No other members in room yet')
     setInvitedIds(prev => [...new Set([...prev, ...ids])])
-    sendInvitePopup(ids, stake)
-    setMsg(`Invited ${ids.length} room member(s)!`)
-    setTimeout(() => setMsg(''), 2200)
+    const ok = await sendInvitePopup(ids, stake)
+    setMsg(ok ? `Invited ${ids.length} room member(s)!` : 'Could not send room invites — try again')
+    setTimeout(() => setMsg(''), 2500)
   }
 
   const shareWorld = async () => {
-    sendInvitePopup([], stake)
+    await sendInvitePopup([], stake)
     const { error } = await db.rpc('world_post', {
       p_text: `Join my ${gameLabel} (${stake > 0 ? fmtCoins(stake) + ' coins' : 'Free'})!`,
       p_room: roomId || null,
@@ -575,11 +601,15 @@ export default function GameArena({
     setMsg(error?.message || 'Game invite posted to World Chat!')
   }
 
-  // Ludo-only: Call ALL online players across the entire app (no limit, 5-second accept window!)
-  const callAllPlayers = () => {
-    sendInvitePopup([], stake)
+  // Call ALL online players across the entire app (5-second accept window!)
+  const callAllPlayers = async () => {
+    const ok = await sendInvitePopup([], stake)
     setCallCountdown(5)
-    setMsg(`Calling all players across the app! Anyone who accepts in 5s joins (${stake > 0 ? fmtCoins(stake) : 'Free'})`)
+    setMsg(
+      ok
+        ? `Calling all online players! Accept in 5s to join (${stake > 0 ? fmtCoins(stake) : 'Free'})`
+        : 'Invite broadcast failed — check connection & retry'
+    )
     const iv = window.setInterval(() => {
       setCallCountdown(prev => {
         if (prev <= 1) {
