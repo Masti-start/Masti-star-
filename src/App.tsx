@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { KeyRound, Loader2, Mail, ShieldAlert } from 'lucide-react'
+import { KeyRound, Loader2, LogOut, Mail, ShieldAlert } from 'lucide-react'
 import { db, isSupabaseConfigured } from './supabase'
 import { loadAssets } from './media'
 import { GAME_ASSETS } from './gameAssets'
@@ -243,6 +243,12 @@ export default function App() {
         <main className="ms-glass-strong mx-auto max-w-sm space-y-3 p-6 text-center anim-scale-in">
           <ShieldAlert className="mx-auto h-10 w-10 text-rose-500" />
           <p className="text-sm font-semibold text-rose-600">{error}</p>
+          {session && (
+            <button className="btn-danger w-full" onClick={() => db.auth.signOut()}>
+              <LogOut className="h-4 w-4" />
+              Logout
+            </button>
+          )}
         </main>
       </StageShell>
     )
@@ -257,6 +263,10 @@ export default function App() {
           <ShieldAlert className="mx-auto h-10 w-10 text-rose-500" />
           <h1 className="font-display text-xl font-bold text-[#2b1f3d]">Account Suspended</h1>
           <p className="text-sm text-[#6e6082]">Your account is suspended</p>
+          <button className="btn-danger w-full" onClick={() => db.auth.signOut()}>
+            <LogOut className="h-4 w-4" />
+            Logout
+          </button>
         </main>
       </StageShell>
     )

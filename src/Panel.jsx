@@ -67,7 +67,7 @@ export default function Panel({ me }) {
             </div>
             <button className="btn-ghost min-h-[36px] shrink-0 px-3.5 py-1.5 text-xs" onClick={() => db.auth.signOut()}>
               <LogOut className="h-4 w-4 text-[#ec4899]" />
-              Sign out
+              Logout
             </button>
           </div>
         </header>

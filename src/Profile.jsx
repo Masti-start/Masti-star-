@@ -427,8 +427,22 @@ export default function Profile({
     return (
       <div className="relative min-h-dvh pb-6 anim-fade-in">
         {/* Sleek Pure Black Profile Hub Header (frame blends seamlessly with zero dark box!) */}
-        <div className="relative overflow-hidden rounded-b-[32px] bg-black px-5 pb-7 pt-8 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.75)]">
-          <div className="relative z-10 space-y-6">
+        <div className="relative overflow-hidden rounded-b-[32px] bg-black px-5 pb-7 pt-6 shadow-[0_16px_36px_-18px_rgba(0,0,0,0.75)]">
+          <div className="relative z-10 space-y-5">
+            <div className="flex items-center justify-between">
+              <span className="font-display text-xs font-bold uppercase tracking-widest text-white/60">
+                My Profile
+              </span>
+              <button
+                type="button"
+                aria-label="Logout"
+                onClick={() => db.auth.signOut()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-rose-400/40 bg-rose-500/15 px-3 py-1 text-xs font-bold text-rose-200 transition-transform active:scale-95 hover:bg-rose-500/25"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Logout
+              </button>
+            </div>
             {/* User Header Row */}
             <button
               onClick={() => setDetailMode(true)}
@@ -645,15 +659,18 @@ export default function Profile({
                   Notifications & Invites
                 </button>
               )}
-              <button
-                className="btn-danger w-full"
-                onClick={() => db.auth.signOut()}
-              >
-                <LogOut className="h-4 w-4" />
-                Sign Out
-              </button>
             </div>
           )}
+
+          {/* Always-visible Logout Button */}
+          <button
+            type="button"
+            className="btn-danger w-full"
+            onClick={() => db.auth.signOut()}
+          >
+            <LogOut className="h-4 w-4" />
+            Logout
+          </button>
         </div>
         {renderOverlays()}
       </div>
