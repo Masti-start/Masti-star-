@@ -8,6 +8,7 @@ import {
   Dice5,
   Flag,
   Globe,
+  Megaphone,
   Play,
   Plus,
   Send,
@@ -39,7 +40,9 @@ const GAME_NAMES = {
   horse: 'Live Horse Racing',
 }
 
-const MATCH_SECONDS = 300 // 5 minutes as requested
+const MATCH_SECONDS = 300 // 5 minutes for all other games
+const LUDO_MATCH_SECONDS = 20 // 20 seconds for Ludo
+const LUDO_MAX_ROLLS = 10 // Max 10 dice rolls per player in Ludo
 
 const fmtTimer = s =>
   `${String(Math.floor(Math.max(0, s) / 60)).padStart(2, '0')}:${String(Math.max(0, s) % 60).padStart(2, '0')}`
@@ -219,38 +222,52 @@ function CoinActionBoard({ kind, timeLeft, onScore }) {
   )
 }
 
-// Ludo quick dice coin scorer
+// Ludo 20-second dice coin scorer (max 10 rolls per player)
 function LudoActionBoard({ timeLeft, onScore }) {
   const [roll, setRoll] = useState(null)
   const [score, setScore] = useState(0)
+  const [rolls, setRolls] = useState(0)
+  const [history, setHistory] = useState([])
   const [busy, setBusy] = useState(false)
 
+  const finished = rolls >= LUDO_MAX_ROLLS
+
   const doRoll = () => {
-    if (busy) return
+    if (busy || finished || timeLeft <= 0) return
     setBusy(true)
     setTimeout(() => {
       const n = Math.floor(Math.random() * 6) + 1
       const pts = n * 10
       setRoll(n)
+      setRolls(r => r + 1)
+      setHistory(h => [...h, n])
       setScore(prev => {
         const next = prev + pts
         onScore?.(next)
         return next
       })
       setBusy(false)
-    }, 320)
+    }, 220)
   }
 
   return (
     <div className="space-y-4 rounded-[26px] border border-amber-300/35 bg-black p-5 text-center text-white">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 font-display text-lg font-bold text-[#fde68a]">
           <Coins className="h-4 w-4" /> {score}
         </span>
-        <span className="font-mono text-sm font-bold text-white/80 tabular-nums">
+        <span className="rounded-full border border-fuchsia-300/40 bg-fuchsia-500/20 px-3 py-0.5 font-mono text-xs font-bold text-fuchsia-200 tabular-nums">
+          Rolls: {rolls} / {LUDO_MAX_ROLLS}
+        </span>
+        <span
+          className={`font-mono text-sm font-bold tabular-nums ${
+            timeLeft <= 5 ? 'text-rose-400 animate-pulse' : 'text-white/85'
+          }`}
+        >
           {fmtTimer(timeLeft)}
         </span>
       </div>
+
       <div
         className={`mx-auto flex h-28 w-28 items-center justify-center rounded-3xl border-2 border-amber-300/70 bg-gradient-to-br from-violet-700 to-fuchsia-600 font-display text-5xl font-bold shadow-[0_0_30px_rgba(250,204,21,0.35)] ${
           busy ? 'animate-spin' : ''
@@ -258,9 +275,40 @@ function LudoActionBoard({ timeLeft, onScore }) {
       >
         {roll ?? '🎲'}
       </div>
-      <button type="button" onClick={doRoll} disabled={busy} className="btn">
+
+      {/* Roll history chips (1..10) */}
+      <div className="flex min-h-[28px] flex-wrap items-center justify-center gap-1.5">
+        {Array.from({ length: LUDO_MAX_ROLLS }).map((_, idx) => {
+          const val = history[idx]
+          return (
+            <span
+              key={idx}
+              className={`flex h-7 w-7 items-center justify-center rounded-lg border font-mono text-xs font-bold tabular-nums ${
+                val != null
+                  ? 'border-amber-300/70 bg-amber-400/20 text-[#fde68a]'
+                  : 'border-white/15 bg-white/5 text-white/30'
+              }`}
+            >
+              {val ?? idx + 1}
+            </span>
+          )
+        })}
+      </div>
+
+      <button
+        type="button"
+        onClick={doRoll}
+        disabled={busy || finished || timeLeft <= 0}
+        className="btn disabled:opacity-50"
+      >
         <Dice5 className="h-5 w-5" />
-        {busy ? 'Rolling…' : 'Roll Dice & Grab Coins'}
+        {finished
+          ? `Done! (${LUDO_MAX_ROLLS}/${LUDO_MAX_ROLLS} Rolls)`
+          : timeLeft <= 0
+            ? 'Time Up!'
+            : busy
+              ? 'Rolling…'
+              : `Roll Dice (${LUDO_MAX_ROLLS - rolls} left)`}
       </button>
     </div>
   )
@@ -277,6 +325,8 @@ export default function GameArena({
   onSwitch3D,
 }) {
   const gameLabel = GAME_NAMES[kind] || kind
+  const isLudo = kind === 'ludo'
+  const matchSeconds = isLudo ? LUDO_MATCH_SECONDS : MATCH_SECONDS
   const [lobbyId] = useState(
     () => incomingInvite?.lobbyId || `g-${kind}-${Date.now()}-${Math.floor(Math.random() * 999)}`
   )
@@ -284,7 +334,7 @@ export default function GameArena({
   const [stake, setStake] = useState(Number(incomingInvite?.stake || 0))
   const [phase, setPhase] = useState('lobby') // lobby | countdown | playing | end_count | results
   const [countVal, setCountVal] = useState(3)
-  const [timeLeft, setTimeLeft] = useState(MATCH_SECONDS)
+  const [timeLeft, setTimeLeft] = useState(matchSeconds)
   const [players, setPlayers] = useState(() => [
     {
       id: me.id,
@@ -295,12 +345,12 @@ export default function GameArena({
       ready: !incomingInvite,
     },
   ])
-  const [pool, setPool] = useState(0)
   const [inviteTab, setInviteTab] = useState(roomMembers?.length ? 'room' : 'followers')
   const [followers, setFollowers] = useState([])
   const [nestedUser, setNestedUser] = useState(null)
   const [nestedFollowers, setNestedFollowers] = useState([])
   const [invitedIds, setInvitedIds] = useState([])
+  const [callCountdown, setCallCountdown] = useState(0)
   const [msg, setMsg] = useState('')
   const [payoutDone, setPayoutDone] = useState(false)
 
@@ -349,7 +399,6 @@ export default function GameArena({
           if (exists) return prev.map(x => (x.id === payload.id ? { ...x, ...payload } : x))
           return [...prev, payload]
         })
-        if (payload.paid > 0) setPool(p => p + Number(payload.paid))
       })
       .on('broadcast', { event: 'stake' }, ({ payload }) => {
         if (typeof payload?.stake === 'number') setStake(payload.stake)
@@ -394,7 +443,6 @@ export default function GameArena({
     if (amt > 0) {
       await db.rpc('game_stake_join', { p_lobby: lobbyId }).then(() => {}, () => {})
       emitCoinAnim({ delta: -amt, label: 'Added to Game Pool' })
-      setPool(p => p + amt)
       onBalanceChange?.()
     }
     const meEntry = {
@@ -478,6 +526,22 @@ export default function GameArena({
     setMsg(error?.message || 'Game invite posted to World Chat!')
   }
 
+  // Ludo-only: Call ALL online players across the entire app (no limit, 5-second accept window!)
+  const callAllPlayers = () => {
+    sendInvitePopup([], stake)
+    setCallCountdown(5)
+    setMsg(`Calling all players across the app! Anyone who accepts in 5s joins (${stake > 0 ? fmtCoins(stake) : 'Free'})`)
+    const iv = window.setInterval(() => {
+      setCallCountdown(prev => {
+        if (prev <= 1) {
+          clearInterval(iv)
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+  }
+
   const startCountdown = () => {
     setPhase('countdown')
     setCountVal(3)
@@ -490,7 +554,7 @@ export default function GameArena({
       } else {
         clearInterval(iv)
         setPhase('playing')
-        setTimeLeft(MATCH_SECONDS)
+        setTimeLeft(matchSeconds)
       }
     }, 850)
   }
@@ -546,9 +610,9 @@ export default function GameArena({
     [players]
   )
   const winner = ranked[0]
-  const totalPool = Math.max(
-    pool,
-    players.reduce((s, p) => s + Number(p.paid || 0), 0)
+  const totalPool = useMemo(
+    () => players.reduce((s, p) => s + Number(p.paid || 0), 0),
+    [players]
   )
   const feeAmount = Math.floor(totalPool * 0.3)
   const winnerPrize = totalPool - feeAmount
@@ -709,7 +773,11 @@ export default function GameArena({
         <div>
           <h3 className="font-display text-lg font-bold text-[#fde68a]">{gameLabel}</h3>
           <p className="text-[11px] font-semibold text-white/65">
-            {roomId ? 'Voice stays connected while playing' : 'Multiplayer Coin Battle · 5 min'}
+            {isLudo
+              ? '20s Match · Max 10 Rolls · Unlimited Players'
+              : roomId
+                ? 'Voice stays connected while playing'
+                : 'Multiplayer Coin Battle · 5 min'}
           </p>
         </div>
         {kind === 'star3d' && onSwitch3D && (
@@ -721,6 +789,33 @@ export default function GameArena({
           </button>
         )}
       </div>
+
+      {/* Ludo-ONLY: Call Players Global Broadcast (unlimited players, 5s accept window!) */}
+      {isLudo && isHost && (
+        <button
+          type="button"
+          onClick={callAllPlayers}
+          disabled={callCountdown > 0}
+          className="relative flex w-full cursor-pointer items-center justify-between gap-3 overflow-hidden rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-[#5b1475] via-[#a21caf] to-[#d97706] px-4 py-3 text-left text-white shadow-[0_0_24px_rgba(245,158,11,0.4)] transition-transform active:scale-[0.98] disabled:opacity-85"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20">
+              <Megaphone className="h-5 w-5 text-[#fef08a]" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-display text-sm font-bold text-white">
+                {callCountdown > 0 ? `Calling Players… ${callCountdown}s` : 'Call Players'}
+              </p>
+              <p className="truncate text-[11px] font-medium text-amber-100">
+                Invite all online users · 5s to accept · No player limit
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full bg-[#fef08a] px-3 py-1 font-mono text-[11px] font-extrabold text-[#2b1500]">
+            {callCountdown > 0 ? `${callCountdown}s` : 'ALL'}
+          </span>
+        </button>
+      )}
 
       {/* Prize Pool Vault */}
       <div className="flex items-center justify-between rounded-2xl border border-amber-300/45 bg-gradient-to-r from-[#2e1600] via-[#1c0c30] to-[#0a231b] px-4 py-3">
