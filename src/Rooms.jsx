@@ -86,7 +86,7 @@ export default function Rooms({
     try {
       let res = await db
         .from('rooms')
-        .select('*, host:profiles!rooms_owner_fkey(name,avatar_url,equipped_frame,country), room_members(count)')
+        .select('*, host:profiles!rooms_owner_fkey(name,avatar_url,equipped_frame), room_members(count)')
         .order('level', { ascending: false })
         .order('id', { ascending: false })
         .limit(40)
@@ -94,7 +94,7 @@ export default function Rooms({
       if (res.error) {
         res = await db
           .from('rooms')
-          .select('*, host:profiles!rooms_owner_fkey(name,avatar_url,country)')
+          .select('*, host:profiles!rooms_owner_fkey(name,avatar_url)')
           .order('level', { ascending: false })
           .order('id', { ascending: false })
           .limit(40)
@@ -148,7 +148,7 @@ export default function Rooms({
         const safe = term.replace(/[,()]/g, '')
         const { data, error } = await db
           .from('profiles')
-          .select('id, uid, name, avatar_url, level, country, badge')
+          .select('id, uid, name, avatar_url, level, badge')
           .or(`uid.ilike.%${safe}%,name.ilike.%${safe}%`)
           .limit(12)
         if (error) return setMsg(error.message)
@@ -158,7 +158,7 @@ export default function Rooms({
         setFoundUsers([])
         let query = db
           .from('rooms')
-          .select('*, host:profiles!rooms_owner_fkey(name,avatar_url,country)')
+          .select('*, host:profiles!rooms_owner_fkey(name,avatar_url)')
           .limit(1)
         query = isNum ? query.eq('id', +term) : query.ilike('name', `%${term}%`)
         const { data, error } = await query.maybeSingle()

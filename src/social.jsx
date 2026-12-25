@@ -443,8 +443,8 @@ export function Leaders({ me, onBack }) {
             db.rpc('monthly_leaders'),
             db
               .from('profiles')
-              .select('id, uid, name, avatar_url, level, coins')
-              .order(cat === 'recharger' ? 'coins' : 'level', { ascending: false })
+              .select('id, uid, name, avatar_url, level')
+              .order('level', { ascending: false })
               .limit(20),
           ])
           const mapKey = cat === 'recharger' ? 'seller' : cat === 'charm' ? 'vip' : 'gifter'
@@ -454,7 +454,7 @@ export function Leaders({ me, onBack }) {
             uid: p.uid,
             name: p.name,
             avatar_url: p.avatar_url,
-            score: cat === 'recharger' ? formatShort(p.coins) : `Lv.${p.level || 1}`,
+            score: `Lv.${p.level || 1}`,
           }))
           if (champ && !liveRows.some(x => x.name === champ.name)) {
             liveRows.unshift({
@@ -470,24 +470,27 @@ export function Leaders({ me, onBack }) {
         // Hydrate pinned entries with latest live avatar/name if available
         const liveByUid = new Map(liveRows.map(x => [String(x.uid), x]))
         const missingUids = pinned
-          .map(p => Number(p.uid))
-          .filter(u => u && !liveByUid.has(String(u)))
+          .map(p => String(p.uid || '').trim())
+          .filter(u => u && !liveByUid.has(u))
 
         if (missingUids.length > 0) {
           if (cat === 'room') {
-            const { data: extra } = await db
-              .from('rooms')
-              .select('id, name, level, host:profiles!rooms_owner_fkey(avatar_url)')
-              .in('id', missingUids)
-            extra?.forEach(r => {
-              liveByUid.set(String(r.id), {
-                id: String(r.id),
-                uid: r.id,
-                name: r.name,
-                avatar_url: r.host?.avatar_url,
-                score: `Lv.${r.level || 1}`,
+            const roomIds = missingUids.map(u => Number(u)).filter(n => Number.isFinite(n) && n > 0)
+            if (roomIds.length > 0) {
+              const { data: extra } = await db
+                .from('rooms')
+                .select('id, name, level, host:profiles!rooms_owner_fkey(avatar_url)')
+                .in('id', roomIds)
+              extra?.forEach(r => {
+                liveByUid.set(String(r.id), {
+                  id: String(r.id),
+                  uid: r.id,
+                  name: r.name,
+                  avatar_url: r.host?.avatar_url,
+                  score: `Lv.${r.level || 1}`,
+                })
               })
-            })
+            }
           } else {
             const { data: extra } = await db
               .from('profiles')

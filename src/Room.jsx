@@ -376,16 +376,13 @@ export default function Room({
   const sync = target => db.functions.invoke('livekit-token', { body: { room: id, target } })
 
   const load = async () => {
-    let [r, m] = await Promise.all([
-      db.from('rooms').select('*, host:profiles!rooms_owner_fkey(country)').eq('id', id).single(),
+    const [r, m] = await Promise.all([
+      db.from('rooms').select('*').eq('id', id).single(),
       db
         .from('room_members')
         .select('*, p:profiles(name,avatar_url,level,equipped_frame)')
         .eq('room_id', id),
     ])
-    if (!r.data) {
-      r = await db.from('rooms').select('*').eq('id', id).single()
-    }
     if (r.data) setRoom(r.data)
     if (m.data) {
       setList(m.data)

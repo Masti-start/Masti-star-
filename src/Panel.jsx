@@ -1088,10 +1088,24 @@ function Leaders({ rpc, say }) {
         }))
       )
     } else {
+      const rpcRes = await db.rpc('admin_find_user', { p_query: q.trim() })
+      if (!rpcRes.error && rpcRes.data) {
+        setResults(
+          rpcRes.data.slice(0, 8).map(p => ({
+            id: p.id,
+            uid: p.uid,
+            name: p.name,
+            avatar_url: p.avatar_url || '',
+            level: p.level || 1,
+            coins: p.coins || 0,
+          }))
+        )
+        return
+      }
       const safe = q.trim().replace(/[,()]/g, '')
       const { data, error } = await db
         .from('profiles')
-        .select('id, uid, name, avatar_url, level, coins')
+        .select('id, uid, name, avatar_url, level')
         .or(`uid.ilike.%${safe}%,name.ilike.%${safe}%`)
         .limit(8)
       if (error) return say(error.message)
@@ -1102,7 +1116,7 @@ function Leaders({ rpc, say }) {
           name: p.name,
           avatar_url: p.avatar_url || '',
           level: p.level || 1,
-          coins: p.coins || 0,
+          coins: 0,
         }))
       )
     }
