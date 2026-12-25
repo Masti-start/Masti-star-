@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import {
+  BookOpen,
+  ChevronRight,
   Crown,
   Eye,
   Globe,
@@ -38,6 +40,7 @@ export default function Rooms({
   onOpenGames,
   onOpenVip,
   onOpenDaily,
+  onOpenRules,
   themeFx,
 }) {
   const [rooms, setRooms] = useState([])
@@ -561,6 +564,32 @@ export default function Rooms({
           {myRoom ? 'Manage' : '+ Create'}
         </span>
       </button>
+
+      {/* Royal Game-Style Rules Board Strip (A to Z Guide) */}
+      {onOpenRules && (
+        <button
+          onClick={onOpenRules}
+          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[20px] border border-amber-300/45 bg-gradient-to-r from-[#0c0818] via-[#1b1033] to-[#0a0714] px-3.5 py-2.5 text-left text-white shadow-md transition-transform active:scale-[0.98]"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#fde047] to-[#d97706] text-[#2b1500] shadow">
+              <BookOpen className="h-4 w-4 stroke-[2.5]" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate font-display text-sm font-bold text-[#fde68a]">
+                Rules Board · A to Z Guide
+              </p>
+              <p className="truncate text-[11px] font-medium text-white/70">
+                Levels, Rocket, Seats, VIP, Partner, Coins & Games
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full border border-amber-300/40 bg-amber-400/15 px-2.5 py-1 font-display text-[11px] font-bold text-[#fde047]">
+            Rules
+            <ChevronRight className="h-3.5 w-3.5" />
+          </span>
+        </button>
+      )}
 
       {/* Country Filter Pills (functional live filter!) */}
       <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">

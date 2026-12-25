@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Award,
   Ban,
+  BookOpen,
   Camera,
   ChevronRight,
   Copy,
@@ -105,6 +106,7 @@ export default function Profile({
   openWallet,
   openGames,
   openLeaderboard,
+  openRules,
   openWorld,
   openPost,
   openStory,
@@ -405,6 +407,16 @@ export default function Profile({
       { label: 'My Items', Comp: Backpack3D, onClick: () => openWallet?.('Assets') },
       { label: 'Games', Comp: Games3D, onClick: () => openGames?.() },
       { label: 'Leaderboard', Comp: Trophy3D, tag: 'Top', onClick: () => openLeaderboard?.() },
+      {
+        label: 'Rules',
+        Comp: ({ className }) => (
+          <span className={`flex items-center justify-center rounded-2xl border border-amber-300/60 bg-gradient-to-br from-[#2a154d] via-[#130b24] to-black text-[#fde047] shadow-md ${className}`}>
+            <BookOpen className="h-6 w-6 stroke-[2.2]" />
+          </span>
+        ),
+        tag: 'A-Z',
+        onClick: () => openRules?.(),
+      },
       { label: 'World Chat', Comp: GlobeChat3D, onClick: () => openWorld?.() },
       { label: 'Moments', Comp: Hearts3D, onClick: () => openPost?.() },
       { label: 'Stories', Comp: ShieldHeart3D, onClick: () => openStory?.() },

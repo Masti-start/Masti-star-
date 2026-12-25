@@ -39,6 +39,7 @@ import Profile, { upload } from './Profile'
 import { Banner, WorldChat, Leaders } from './social'
 import { CoinBurstOverlay, GoldBalancePill, emitCoinAnim } from './CoinFX'
 import LivePopups from './LivePopups'
+import RulesBoard from './RulesBoard'
 
 const IST_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata',
@@ -328,10 +329,12 @@ export default function Home({ me, done }) {
   ]
 
   const isLeaderboard = page === 'Leaderboard'
-  const showCloudHeader = !inRoom && !isLeaderboard && (page === 'Home' || page === 'Message')
+  const isRules = page === 'Rules'
+  const isImmersive = isLeaderboard || isRules
+  const showCloudHeader = !inRoom && !isImmersive && (page === 'Home' || page === 'Message')
 
   return (
-    <div className={`ms-stage ${isLeaderboard ? 'bg-[#2a080c]' : ''}`}>
+    <div className={`ms-stage ${isLeaderboard ? 'bg-[#2a080c]' : isRules ? 'bg-[#07050f]' : ''}`}>
       {/* Dreamy Pastel Cloud Sky Backdrop for Home & Messages */}
       {showCloudHeader && (
         <div className="pointer-events-none fixed inset-x-0 top-0 z-0 h-80 overflow-hidden">
@@ -357,7 +360,7 @@ export default function Home({ me, done }) {
 
       <div className="relative z-10 flex min-h-dvh flex-col">
         {/* Top Bar (Home uses Mine | Popular | Discover with Search & Create Room icons!) */}
-        {!inRoom && !isLeaderboard && (
+        {!inRoom && !isImmersive && (
           <header
             className={`sticky top-0 z-30 ${
               page === 'Profile'
@@ -450,7 +453,7 @@ export default function Home({ me, done }) {
 
         <main
           className={
-            inRoom || isLeaderboard
+            inRoom || isImmersive
               ? 'flex-1'
               : page === 'Profile'
                 ? 'mx-auto w-full max-w-2xl flex-1 pb-28'
@@ -495,6 +498,7 @@ export default function Home({ me, done }) {
                 onOpenGames={() => setPage('Game')}
                 onOpenVip={() => openWallet('VIP')}
                 onOpenDaily={() => setDailyOpen(true)}
+                onOpenRules={() => setPage('Rules')}
                 themeFx={themeFx}
               />
             </div>
@@ -503,6 +507,16 @@ export default function Home({ me, done }) {
           {/* ROYAL PALACE LEADERBOARD */}
           {!inRoom && isLeaderboard && (
             <Leaders me={me} onBack={() => setPage('Home')} />
+          )}
+
+          {/* GAME-STYLE A-TO-Z RULES BOARD */}
+          {!inRoom && isRules && (
+            <RulesBoard
+              me={me}
+              onBack={() => setPage('Home')}
+              onOpenWallet={openWallet}
+              onOpenGames={() => setPage('Game')}
+            />
           )}
 
           {/* PROFILE HUB & SHOWCASE */}
@@ -515,6 +529,7 @@ export default function Home({ me, done }) {
               openWallet={openWallet}
               openGames={() => setPage('Game')}
               openLeaderboard={() => setPage('Leaderboard')}
+              openRules={() => setPage('Rules')}
               openWorld={() => setPage('World')}
               openPost={() => setPage('Post')}
               openStory={() => setPage('Story')}
@@ -657,7 +672,7 @@ export default function Home({ me, done }) {
         )}
 
         {/* Floating Pastel 3D Bottom Navigation Bar (exact screenshot feel!) */}
-        {!inRoom && !isLeaderboard && (
+        {!inRoom && !isImmersive && (
           <div className="pointer-events-none fixed inset-x-0 bottom-3 z-40 px-4 pb-safe">
             <nav className="pointer-events-auto ms-bottom-dock mx-auto grid h-[64px] max-w-md grid-cols-4 items-center px-2">
               {navItems.map(({ id, label, Comp }) => {
