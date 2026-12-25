@@ -1,13 +1,5 @@
 import React, { useState } from 'react'
-import {
-  ArrowLeft,
-  Dice5,
-  Disc3,
-  Footprints,
-  Rocket,
-  Trophy,
-} from 'lucide-react'
-import Game3D from './game3d/Game3D'
+import { ArrowLeft, Dice5, Footprints } from 'lucide-react'
 import GameArena from './GameArena'
 
 export default function Games({
@@ -18,8 +10,11 @@ export default function Games({
   onClearInvite,
   onBalanceChange,
 }) {
-  const [game, setGame] = useState(incomingInvite?.kind || null)
-  const [solo3d, setSolo3d] = useState(false)
+  const [game, setGame] = useState(
+    incomingInvite?.kind === 'ludo' || incomingInvite?.kind === 'run'
+      ? incomingInvite.kind
+      : null
+  )
 
   if (game) {
     return (
@@ -27,7 +22,6 @@ export default function Games({
         <button
           className="btn-sm"
           onClick={() => {
-            setSolo3d(false)
             setGame(null)
             onClearInvite?.()
           }}
@@ -36,34 +30,25 @@ export default function Games({
           All Games
         </button>
 
-        {solo3d ? (
-          <Game3D />
-        ) : (
-          <GameArena
-            me={me}
-            kind={game}
-            roomId={roomId}
-            roomMembers={roomMembers}
-            incomingInvite={incomingInvite}
-            onBalanceChange={onBalanceChange}
-            onSwitch3D={game === 'star3d' ? () => setSolo3d(true) : undefined}
-            onExit={() => {
-              setSolo3d(false)
-              setGame(null)
-              onClearInvite?.()
-            }}
-          />
-        )}
+        <GameArena
+          me={me}
+          kind={game}
+          roomId={roomId}
+          roomMembers={roomMembers}
+          incomingInvite={incomingInvite}
+          onBalanceChange={onBalanceChange}
+          onExit={() => {
+            setGame(null)
+            onClearInvite?.()
+          }}
+        />
       </div>
     )
   }
 
   const list = [
-    ['star3d', '3D Car Coin Race', '5 min · Collect coins & win pool', Rocket, 'from-amber-400 via-orange-500 to-rose-500'],
     ['run', 'Temple Run Battle', '5 min · Dodge & grab gold coins', Footprints, 'from-emerald-400 to-teal-500'],
-    ['ludo', 'Ludo Number Challenge', 'Roll dice · Highest score wins pool', Dice5, 'from-violet-500 to-fuchsia-500'],
-    ['roulette', 'Live Roulette Arena', 'Stake pool · Winner takes 70%', Disc3, 'from-rose-400 to-pink-600'],
-    ['horse', 'Live Horse Racing', 'Lane coin rush · Winner takes 70%', Trophy, 'from-sky-400 to-indigo-600'],
+    ['ludo', 'Ludo Number Challenge', '20s · Max 10 rolls · Call Players', Dice5, 'from-violet-500 to-fuchsia-500'],
   ]
 
   return (

@@ -145,7 +145,7 @@ const ATOZ_FEATURES = [
   {
     Icon: Gamepad2,
     title: 'Multiplayer Game Arena',
-    desc: 'Play 3D Star Runner, Temple Run, Ludo, Roulette & Horse Race with live voice active and real stake Prize Pools.',
+    desc: 'Play Temple Run Battle & Ludo Number Challenge with live voice active and real stake Prize Pools.',
     tag: 'Games',
   },
   {
@@ -750,8 +750,8 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                 )}
               </div>
               <p className="text-xs text-white/75">
-                <strong>3D Star Runner, Temple Run, Ludo, Roulette & Horse Race</strong> all follow
-                the same multiplayer rules:
+                <strong>Temple Run Battle & Ludo Number Challenge</strong> follow these multiplayer
+                rules:
               </p>
 
               <div className="space-y-2">

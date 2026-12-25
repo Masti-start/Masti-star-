@@ -33,11 +33,8 @@ export const STAKES = [
 ]
 
 const GAME_NAMES = {
-  star3d: '3D Car Coin Race',
   run: 'Temple Run Battle',
   ludo: 'Ludo Number Challenge',
-  roulette: 'Live Roulette Arena',
-  horse: 'Live Horse Racing',
 }
 
 const MATCH_SECONDS = 300 // 5 minutes for all other games
@@ -128,7 +125,7 @@ function CoinActionBoard({ kind, timeLeft, onScore }) {
     return () => clearInterval(iv)
   }, [kind])
 
-  const avatar = kind === 'run' ? '🏃' : kind === 'horse' ? '🏇' : '🏎️'
+  const avatar = '🏃'
 
   return (
     <div className="space-y-3">
@@ -322,7 +319,6 @@ export default function GameArena({
   incomingInvite = null,
   onExit,
   onBalanceChange,
-  onSwitch3D,
 }) {
   const gameLabel = GAME_NAMES[kind] || kind
   const isLudo = kind === 'ludo'
@@ -780,14 +776,6 @@ export default function GameArena({
                 : 'Multiplayer Coin Battle · 5 min'}
           </p>
         </div>
-        {kind === 'star3d' && onSwitch3D && (
-          <button
-            onClick={onSwitch3D}
-            className="cursor-pointer rounded-full border border-amber-300/40 bg-amber-400/15 px-3 py-1 text-[11px] font-bold text-[#fde68a]"
-          >
-            3D Solo
-          </button>
-        )}
       </div>
 
       {/* Ludo-ONLY: Call Players Global Broadcast (unlimited players, 5s accept window!) */}
