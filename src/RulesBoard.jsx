@@ -220,7 +220,7 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
     const curRankFloor = spentForLevel(level)
     const targetSpent = spentForLevel(nextLevel)
     const span = Math.max(1, targetSpent - curRankFloor)
-    const pct = Math.min(100, Math.max(4, Math.round(((spent - curRankFloor) / span) * 100)))
+    const pct = spent <= curRankFloor ? 0 : Math.min(100, Math.max(2, Math.round(((spent - curRankFloor) / span) * 100)))
     return {
       level,
       spent,
@@ -330,14 +330,14 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
               <div className="flex items-center gap-2">
                 <Flame className="h-5 w-5 text-pink-400" />
                 <h2 className="font-display text-base font-bold text-white">
-                  Level Kaise Badhta Hai? (Gift XP Rules)
+                  How Levels Work (Gift XP)
                 </h2>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
                 {[
-                  ['100%', 'Sender XP', 'Har gift 100% level XP deta hai', 'text-[#fde047]'],
-                  ['50%', 'Receiver Coins', 'Jise gift mila usko 50% gold', 'text-emerald-300'],
-                  ['100%', 'Rocket Power', 'Room rocket charge hota hai', 'text-pink-300'],
+                  ['100%', 'Sender XP', 'Every gift counts as level XP', 'text-[#fde047]'],
+                  ['50%', 'Receiver Gold', 'Recipient receives 50% in coins', 'text-emerald-300'],
+                  ['100%', 'Rocket Charge', 'Powers up the room rocket', 'text-pink-300'],
                 ].map(([val, title, sub, col]) => (
                   <div key={title} className="rounded-2xl border border-white/10 bg-black/50 p-2.5">
                     <p className={`font-display text-xl font-bold tabular-nums ${col}`}>{val}</p>
@@ -347,7 +347,7 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                 ))}
               </div>
               <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/10 bg-black/40 p-2.5">
-                <span className="text-[10px] font-bold uppercase text-white/60 mr-1">Gifts:</span>
+                <span className="mr-1 text-[10px] font-bold uppercase text-white/60">Gifts:</span>
                 {GIFT_AMTS.map(a => (
                   <span
                     key={a}
@@ -360,22 +360,24 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
               <div className="flex items-center gap-2 rounded-2xl border border-cyan-300/35 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-100">
                 <Zap className="h-4 w-4 shrink-0 text-cyan-300" />
                 <span>
-                  <strong>Level 2 (10M spent)</strong> par <strong>World Chat</strong> unlock hota hai!
-                  Formula: <span className="font-mono">5M × L × (L − 1)</span>
+                  <strong>Level 2 (10M spent)</strong> unlocks <strong>World Chat</strong>. Formula:{' '}
+                  <span className="font-mono">5M × L × (L − 1)</span>
                 </span>
               </div>
             </div>
 
             {/* All 11 Ranks Ladder */}
             <div className="rounded-[24px] border border-amber-300/30 bg-[#120b21] p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-base font-bold text-[#fde68a]">
-                  Rank Ladder · Bronze → Grandmaster
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="truncate font-display text-base font-bold text-[#fde68a]">
+                  Bronze → Grandmaster
                 </h2>
-                <span className="font-mono text-[10px] text-white/60">Total Spent</span>
+                <span className="shrink-0 whitespace-nowrap font-mono text-[10px] text-white/60">
+                  Total Spent
+                </span>
               </div>
               <p className="text-[11px] text-white/65">
-                Har naya rank apna exclusive <strong>Badge + Animated Frame + Room Entry Effect</strong> unlock karta hai.
+                Each rank unlocks its own exclusive <strong>Badge, Animated Frame, and Room Entry Effect</strong>.
               </p>
               <div className="space-y-2 pt-1">
                 {BADGES.map(([lv, name]) => {
@@ -434,9 +436,9 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                 </span>
               </div>
               <p className="text-xs leading-relaxed text-white/75">
-                Room mein sab log milkar gift bhejte hain to Rocket charge hota hai. Target poora hote hi
-                Rocket launch animation play hota hai, <strong>Room Level +1</strong> badhta hai, aur{' '}
-                <strong>active seated members</strong> mein reward pool barabar bant jaata hai!
+                Gifts sent inside a room charge the Rocket. Once the target is reached, the rocket
+                launches, the <strong>Room Level increases by +1</strong>, and the reward pool is
+                split equally among <strong>active seated members</strong>.
               </p>
 
               <div className="space-y-2">
@@ -447,7 +449,7 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                   >
                     <div className="flex items-center gap-3">
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-black/50 font-display text-base font-bold text-[#fde047]">
-                        🚀{r.lv}
+                        Lv.{r.lv}
                       </span>
                       <div>
                         <p className="font-display text-sm font-bold text-white">
@@ -468,14 +470,14 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                 ))}
               </div>
 
-              <div className="rounded-2xl border border-amber-300/25 bg-black/50 p-3 text-xs text-amber-100/90 space-y-1">
+              <div className="space-y-1 rounded-2xl border border-amber-300/25 bg-black/50 p-3 text-xs text-amber-100/90">
                 <p>
-                  • <strong>Active Seat Rule:</strong> Sirf pichle 90 seconds mein active aur seat par
-                  baithe members ko reward milta hai.
+                  • <strong>Active Seat Rule:</strong> Only members seated and active within the
+                  last 90 seconds receive the payout.
                 </p>
                 <p>
-                  • <strong>Cycle Reset:</strong> Rocket Lv.5 launch hone (ya 59:59 timer khatam hone) ke
-                  baad cycle wapas Lv.1 se shuru hoti hai.
+                  • <strong>Cycle Reset:</strong> After Level 5 launches (or when the 59:59 timer
+                  expires), the cycle resets to Level 1.
                 </p>
               </div>
             </div>
@@ -493,7 +495,7 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                 </h2>
               </div>
               <p className="text-xs text-white/70">
-                Rocket launch karwane se Room Level badhta hai aur zyada mic seats unlock hoti hain:
+                Launching rockets increases Room Level and unlocks additional voice seats:
               </p>
               <div className="space-y-2.5">
                 {SEAT_TIERS.map(s => (
@@ -525,10 +527,10 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
               </div>
               <div className="space-y-2 text-xs text-white/80">
                 {[
-                  ['Host Throne (Seat 1)', 'Seat 1 hamesha sirf Room Owner ke liye locked hai — owner bahar jaaye ya offline ho tab bhi koi member nahi baith sakta.'],
-                  ['1 Room Per Account', 'Har user apna 1 live voice room bana sakta hai. Dusra room banane ke liye pehle purana room delete karna hoga.'],
-                  ['Seat Fill Bonus', 'Har naye user ke seat par baithne par Room Owner ko +500K coins milte hain (per user 1 baar).'],
-                  ['Owner Powers', 'Mute, Kick, Ban, Private Password, Mutual Friends Invite, Theme FX & Mic Settings control.'],
+                  ['Host Throne (Seat 1)', 'Seat 1 is permanently reserved for the Room Owner, even when the owner leaves the room or is offline.'],
+                  ['1 Room Per Account', 'Every user can own 1 live voice room at a time. Delete your current room to create a new one.'],
+                  ['Seat Fill Bonus', 'The Room Owner earns +500K coins once for each unique user who takes a seat.'],
+                  ['Owner Controls', 'Mute, Kick, Ban, Private Password, Invite mutual friends, Theme FX, and Mic permissions.'],
                 ].map(([t, d]) => (
                   <div key={t} className="rounded-2xl border border-white/10 bg-black/45 p-3">
                     <p className="font-bold text-[#fde68a]">{t}</p>
@@ -547,17 +549,17 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
               <div className="flex items-center gap-2">
                 <Coins className="h-5 w-5 text-[#fde047]" />
                 <h2 className="font-display text-base font-bold text-white">
-                  Free Coins Kaise Kamayein?
+                  Ways to Earn Free Coins
                 </h2>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {[
-                  ['Signup Bonus', '+500K', 'Naye account par turant'],
+                  ['Signup Bonus', '+500K', 'Instant welcome reward'],
                   ['Daily Login', '+500K/day', '7-day continuous streak'],
-                  ['Room Stay Time', '+5K/min', 'Room mein rehne ka reward'],
-                  ['Seat Fill (Host)', '+500K', 'Per unique seated user'],
-                  ['Referral (You)', '+10M', 'Har friend join par'],
-                  ['Referral (Friend)', '+3M', 'Code dalne wale ko'],
+                  ['Room Stay Time', '+5K/min', 'Earned per active minute'],
+                  ['Seat Fill (Host)', '+500K', 'Per unique seated guest'],
+                  ['Referral (You)', '+10M', 'For every friend who joins'],
+                  ['Referral (Friend)', '+3M', 'Bonus for using your code'],
                 ].map(([title, amt, sub]) => (
                   <div
                     key={title}
@@ -581,7 +583,7 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                 </h2>
               </div>
               <p className="text-xs text-white/70">
-                Jaise hi aapke followers milestone hit karte hain, reward seedha aapke wallet mein aata hai (har milestone 1 baar):
+                Rewards are credited automatically to your wallet each time you reach a milestone (once per milestone):
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {FOLLOWER_MILESTONES.map(m => (
@@ -612,7 +614,7 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                 <div className="flex items-center gap-2">
                   <Crown className="h-5 w-5 text-[#fde047]" />
                   <h2 className="font-display text-base font-bold text-[#fde68a]">
-                    VIP / SVIP Plans ke Faide
+                    VIP / SVIP Plan Benefits
                   </h2>
                 </div>
                 {onOpenWallet && (
@@ -645,19 +647,19 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                       </span>
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-semibold text-white/85">
-                      <span>📅 {v.days}</span>
-                      <span>💰 {v.daily}</span>
-                      <span>✨ {v.total}</span>
+                      <span>{v.days}</span>
+                      <span>· {v.daily}</span>
+                      <span>· {v.total}</span>
                     </div>
                   </div>
                 ))}
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-black/50 p-3 text-xs text-white/80 space-y-1">
-                <p>• Exclusive <strong>VIP Animated Avatar Frame</strong> & <strong>Room Entry Animation</strong></p>
-                <p>• <strong>Daily Claimable VIP Coins</strong> (Wallet → VIP tab se claim karein)</p>
-                <p>• <strong>Custom Profile Link</strong> (https://) add karne ka option</p>
-                <p>• Profile Banner sabke liye <strong>Pure Black</strong> locked hai taaki frame animation perfect dikhe</p>
+              <div className="space-y-1 rounded-2xl border border-white/10 bg-black/50 p-3 text-xs text-white/80">
+                <p>• Exclusive <strong>VIP Animated Avatar Frame</strong> & <strong>Room Entry Effect</strong></p>
+                <p>• <strong>Daily Claimable VIP Coins</strong> inside Wallet → VIP</p>
+                <p>• <strong>Custom Profile Link</strong> (https://) on your profile page</p>
+                <p>• Profile banner is locked to <strong>Pure Black</strong> so animated frames stand out cleanly</p>
               </div>
             </div>
 
@@ -707,20 +709,20 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
               </div>
               <div className="space-y-2 text-xs text-white/85">
                 <p>
-                  <strong className="text-[#fde047]">Step 1:</strong> Pehle koi bhi <strong>VIP Plan</strong> ya{' '}
-                  <strong>Coin Top-up</strong> purchase karein.
+                  <strong className="text-[#fde047]">Step 1:</strong> Purchase any <strong>VIP Plan</strong> or{' '}
+                  <strong>Coin Top-up</strong> first.
                 </p>
                 <p>
-                  <strong className="text-[#fde047]">Step 2:</strong> <strong>Wallet → Partner</strong> mein
-                  jaakar <strong>Apply to Partner Program</strong> dabayein.
+                  <strong className="text-[#fde047]">Step 2:</strong> Open <strong>Wallet → Partner</strong> and
+                  tap <strong>Apply to Partner Program</strong>.
                 </p>
                 <p>
-                  <strong className="text-[#fde047]">Step 3:</strong> Admin approval milte hi aapko milega:
+                  <strong className="text-[#fde047]">Step 3:</strong> Once approved by Admin, you unlock:
                 </p>
                 <ul className="space-y-1 pl-3 text-emerald-100">
-                  <li>• Special Partner Rate: <strong>₹20 instead of ₹99</strong></li>
-                  <li>• Exclusive <strong>Partner Badge</strong> (Profile par equip karein)</li>
-                  <li>• Exclusive <strong>Partner Frame & Entry Animation</strong></li>
+                  <li>• Discounted Partner Rate: <strong>₹20 instead of ₹99</strong></li>
+                  <li>• Exclusive <strong>Partner Badge</strong> for your profile</li>
+                  <li>• Exclusive <strong>Partner Frame & Room Entry Animation</strong></li>
                 </ul>
               </div>
             </div>
@@ -735,7 +737,7 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                 <div className="flex items-center gap-2">
                   <Gamepad2 className="h-5 w-5 text-pink-400" />
                   <h2 className="font-display text-base font-bold text-white">
-                    Multiplayer Games Rules
+                    Multiplayer Game Rules
                   </h2>
                 </div>
                 {onOpenGames && (
@@ -748,17 +750,17 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                 )}
               </div>
               <p className="text-xs text-white/75">
-                <strong>3D Star Runner, Temple Run, Ludo, Roulette & Horse Race</strong> — sabhi games
-                is exact formula se chalte hain:
+                <strong>3D Star Runner, Temple Run, Ludo, Roulette & Horse Race</strong> all follow
+                the same multiplayer rules:
               </p>
 
               <div className="space-y-2">
                 {[
-                  ['1. Invite Players', 'Room Members (+ & Invite All), Followers (kisi ke name par click karke unke followers bhi invite!), ya World Chat broadcast.'],
-                  ['2. Select Stake Tier', 'Free se lekar 100B tak koi bhi coin stake select karein.'],
-                  ['3. 5-Second Popup (✓ / ×)', 'Invited players ko 5 sec popup jaata hai. ✓ dabate hi stake wallet se katkar Prize Pool mein jama hota hai. Room voice chalu rehta hai!'],
-                  ['4. Start & 5-Min Match', 'Host Start dabata hai → bada 3 → 2 → 1 → GO! → 5 minute tak coins collect karo!'],
-                  ['5. End & 70% Winner Payout', 'Timer khatam (ya host Finish) → 3 → 2 → 1 → Winner Scoreboard! Total Pool se 30% fee deduct, aur Winner ko milta hai 70% Prize Pool!'],
+                  ['1. Invite Players', 'Invite from Room Members (+ & Invite All), Followers (tap a user to invite their followers too), or broadcast to World Chat.'],
+                  ['2. Choose Stake Tier', 'Pick any stake from Free up to 100B coins before starting.'],
+                  ['3. 5-Second Popup (✓ / ×)', 'Invited players get a 5-second prompt. Accepting moves the stake into the Prize Pool while room voice stays live.'],
+                  ['4. Start & 5-Min Match', 'Host taps Start → 3 → 2 → 1 → GO! → 5-minute live coin-collecting match.'],
+                  ['5. End & 70% Payout', 'When time ends (or host clicks Finish) → 3 → 2 → 1 → Winner Scoreboard. Winner takes 70% of the Prize Pool (30% fee deducted).'],
                 ].map(([title, desc]) => (
                   <div key={title} className="rounded-2xl border border-white/10 bg-black/45 p-3">
                     <p className="font-display text-xs font-bold text-[#fde68a]">{title}</p>
@@ -790,7 +792,7 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
             <div className="flex items-center gap-2 px-1">
               <Bell className="h-4 w-4 text-[#fde047]" />
               <h2 className="font-display text-base font-bold text-[#fde68a]">
-                Masti Star mein Kya-Kya Kar Sakte Ho (A to Z)
+                Everything You Can Do (A to Z)
               </h2>
             </div>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
