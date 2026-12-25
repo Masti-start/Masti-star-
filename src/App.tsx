@@ -3,6 +3,7 @@ import { KeyRound, Loader2, LogOut, Mail, ShieldAlert } from 'lucide-react'
 import { db, isSupabaseConfigured } from './supabase'
 import { loadAssets } from './media'
 import { GAME_ASSETS } from './gameAssets'
+import { emitCoinAnim } from './CoinFX'
 import Home from './Home'
 import Panel from './Panel'
 import Onboarding from './Onboarding'
@@ -206,6 +207,51 @@ export default function App() {
   useEffect(() => {
     setMe(undefined)
     if (session) load()
+  }, [session?.user?.id])
+
+  // Live wallet & custom UID sync: refresh whenever a transaction lands or app regains focus
+  useEffect(() => {
+    const userId = session?.user?.id
+    if (!userId) return
+
+    const txCh = db
+      .channel(`live-wallet-${userId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'transactions', filter: `user_id=eq.${userId}` },
+        payload => {
+          const tx = payload?.new as { amount?: number | string; reason?: string } | undefined
+          load()
+          const delta = Number(tx?.amount || 0)
+          if (delta !== 0 && (tx?.reason === 'from staff' || tx?.reason === 'admin deduct')) {
+            emitCoinAnim({
+              delta,
+              label: delta > 0 ? 'Coins from Admin!' : 'Deducted by Admin',
+            })
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        () => {
+          load()
+        }
+      )
+      .subscribe()
+
+    const onFocus = () => load()
+    const onVis = () => {
+      if (document.visibilityState === 'visible') load()
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVis)
+
+    return () => {
+      db.removeChannel(txCh)
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVis)
+    }
   }, [session?.user?.id])
 
   useEffect(() => {

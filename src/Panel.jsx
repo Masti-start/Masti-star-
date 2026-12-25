@@ -7,6 +7,7 @@ import {
   Coins,
   FileText,
   Handshake,
+  Hash,
   Headphones,
   LogOut,
   Megaphone,
@@ -31,7 +32,7 @@ const when = d => new Date(d).toLocaleString('en-IN')
 
 export default function Panel({ me }) {
   const admin = me.role === 'admin'
-  const tabs = ['Users', 'Support', 'Reports', 'Pay', ...(admin ? ['Staff', 'Log', 'Partners', 'Leaders', 'Theme'] : [])]
+  const tabs = ['Users', 'Support', 'Reports', 'Pay', ...(admin ? ['UIDs', 'Staff', 'Log', 'Partners', 'Leaders', 'Theme'] : [])]
   const [tab, setTab] = useState('Users')
   const [msg, setMsg] = useState('')
 
@@ -40,7 +41,7 @@ export default function Panel({ me }) {
     setMsg(error ? error.message : data ? '' : 'Done')
     return data
   }
-  const View = { Users, Support, Reports, Pay, Staff, Log, Partners, Leaders, Theme }[tab]
+  const View = { Users, Support, Reports, Pay, UIDs: CustomUids, Staff, Log, Partners, Leaders, Theme }[tab]
 
   return (
     <div className="ms-stage">
@@ -80,6 +81,7 @@ export default function Panel({ me }) {
                 Support: Headphones,
                 Reports: AlertTriangle,
                 Pay: Coins,
+                UIDs: Hash,
                 Staff: UserCog,
                 Log: FileText,
                 Partners: Handshake,
@@ -104,7 +106,14 @@ export default function Panel({ me }) {
             })}
           </nav>
 
-          <p role="status" className={msg === 'Done' || msg === 'Uploaded' ? 'ms-status' : 'ms-alert'}>
+          <p
+            role="status"
+            className={
+              /^(Done|Uploaded|Sent!|Deducted!|UID updated)/.test(msg)
+                ? 'ms-status'
+                : 'ms-alert'
+            }
+          >
             {msg}
           </p>
 
@@ -354,7 +363,7 @@ function BanControls({ uid, rpc }) {
 
   const confirmBan = async () => {
     if (!pending) return
-    await rpc('staff_ban', { p_uid: +uid, p_until: pending.until })
+    await rpc('staff_ban', { p_uid: String(uid).trim(), p_until: pending.until })
     setPending(null)
   }
 
@@ -474,25 +483,32 @@ function Pay({ me, rpc, say }) {
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
 
-  const loadUser = async cleanUid => {
+  const loadUser = async rawUid => {
+    const cleanUid = String(rawUid || '').trim()
+    if (!cleanUid) {
+      setFound(undefined)
+      return
+    }
     if (isAdmin) {
-      const { data, error } = await db.rpc('admin_user_balance', { p_uid: +cleanUid }).maybeSingle()
+      const { data, error } = await db.rpc('admin_user_balance', { p_uid: cleanUid }).maybeSingle()
       if (!error) {
         setFound(data ? { ...data, coins: Number(data.coins) } : null)
         return
       }
     }
-    const { data } = await db.from('profiles').select('name,role').eq('uid', cleanUid).maybeSingle()
+    const { data } = await db.from('profiles').select('uid,name,role').ilike('uid', cleanUid).maybeSingle()
     setFound(data || null)
   }
 
   useEffect(() => {
     setFound(undefined)
     setConfirming(false)
-    const clean = uid.replace(/\D/g, '')
-    if (clean.length === 6) {
+    const clean = uid.trim()
+    if (!clean) return
+    const timer = window.setTimeout(() => {
       loadUser(clean)
-    }
+    }, 280)
+    return () => window.clearTimeout(timer)
   }, [uid, isAdmin])
 
   const numAmount = Number(amount || 0)
@@ -501,26 +517,45 @@ function Pay({ me, rpc, say }) {
   const overBalance = mode === 'deduct' && hasBalance && numAmount > curCoins
 
   const submit = async () => {
-    const clean = uid.replace(/\D/g, '')
+    const clean = (found?.uid ? String(found.uid) : uid).trim()
     setBusy(true)
     if (mode === 'deduct') {
       const { data, error } = await db.rpc('admin_deduct', {
-        p_uid: +clean,
+        p_uid: clean,
         p_amount: numAmount,
         p_reason: reason.trim() || 'admin deduct',
       })
       if (error) {
         say(error.message)
       } else {
-        say('Done')
-        setFound(prev => (prev ? { ...prev, coins: Number(data) } : prev))
+        const nextCoins = Number(data)
+        say(
+          Number.isFinite(nextCoins)
+            ? `Deducted! New balance: ${nextCoins.toLocaleString('en-IN')} coins`
+            : 'Done'
+        )
+        setFound(prev => (prev && Number.isFinite(nextCoins) ? { ...prev, coins: nextCoins } : prev))
         setReason('')
         setAmount('')
       }
     } else {
-      await rpc('staff_pay', { p_uid: +clean, p_amount: numAmount })
-      setAmount('')
-      if (isAdmin) await loadUser(clean)
+      const { data, error } = await db.rpc('staff_pay', { p_uid: clean, p_amount: numAmount })
+      if (error) {
+        say(error.message)
+      } else {
+        const nextCoins = data !== null && data !== undefined ? Number(data) : NaN
+        say(
+          Number.isFinite(nextCoins)
+            ? `Sent! Recipient balance: ${nextCoins.toLocaleString('en-IN')} coins`
+            : 'Done'
+        )
+        setAmount('')
+        if (Number.isFinite(nextCoins)) {
+          setFound(prev => (prev ? { ...prev, coins: nextCoins } : prev))
+        } else if (isAdmin) {
+          await loadUser(clean)
+        }
+      }
     }
     setBusy(false)
     setConfirming(false)
@@ -582,12 +617,11 @@ function Pay({ me, rpc, say }) {
       )}
 
       <input
-        className="field font-mono tracking-wider tabular-nums"
-        inputMode="numeric"
-        maxLength={6}
-        placeholder="6-digit user UID"
+        className="field font-mono tracking-wider"
+        maxLength={24}
+        placeholder="User UID (number or custom text)"
         value={uid}
-        onChange={e => setUid(e.target.value.replace(/\D/g, ''))}
+        onChange={e => setUid(e.target.value)}
       />
 
       {found && (
@@ -596,6 +630,9 @@ function Pay({ me, rpc, say }) {
             <span className="font-bold text-[#2b1f3d]">{found.name}</span>
             <span className="capitalize font-semibold text-[#db2777]">{found.role}</span>
           </div>
+          {found.uid && (
+            <p className="font-mono text-xs text-[#6e6082]">UID: {found.uid}</p>
+          )}
           {hasBalance && (
             <div className="flex items-center justify-between text-xs text-[#6e6082]">
               <span>Current Balance</span>
@@ -606,8 +643,8 @@ function Pay({ me, rpc, say }) {
           )}
         </div>
       )}
-      {found === null && uid.length === 6 && (
-        <p className="text-xs font-semibold text-rose-600">No user found with UID {uid}</p>
+      {found === null && uid.trim().length > 0 && (
+        <p className="text-xs font-semibold text-rose-600">No user found with UID {uid.trim()}</p>
       )}
 
       <input
@@ -707,6 +744,165 @@ function Pay({ me, rpc, say }) {
           {mode === 'deduct' ? 'Deduct coins' : 'Send coins'}
         </button>
       )}
+    </div>
+  )
+}
+
+function CustomUids({ say }) {
+  const [query, setQuery] = useState('')
+  const [rows, setRows] = useState([])
+  const [selected, setSelected] = useState(null)
+  const [newUid, setNewUid] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(false)
+
+  const search = async (raw = query) => {
+    setLoading(true)
+    const { data, error } = await db.rpc('admin_find_user', { p_query: raw.trim() })
+    if (error) {
+      const safe = raw.trim().replace(/[,()]/g, '')
+      let q = db.from('profiles').select('id, uid, name, role, level, avatar_url').limit(20)
+      if (safe) q = q.or(`uid.ilike.%${safe}%,name.ilike.%${safe}%`)
+      const fb = await q
+      if (fb.error) say(error.message)
+      else setRows(fb.data || [])
+    } else {
+      setRows(data || [])
+    }
+    setLoading(false)
+  }
+
+  useEffect(() => {
+    search('')
+  }, [])
+
+  const saveUid = async () => {
+    if (!selected) return
+    const clean = newUid.trim()
+    if (!clean) return say('Enter a custom UID')
+    setBusy(true)
+    const { data, error } = await db.rpc('admin_set_uid', {
+      p_user_id: selected.id,
+      p_new_uid: clean,
+    })
+    setBusy(false)
+    if (error) {
+      say(error.message)
+    } else {
+      const updated = data || clean
+      say(`UID updated to "${updated}"`)
+      setRows(prev => prev.map(r => (r.id === selected.id ? { ...r, uid: updated } : r)))
+      setSelected(prev => (prev ? { ...prev, uid: updated } : prev))
+      setNewUid(updated)
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <div className="ms-glass space-y-3 p-5">
+        <div>
+          <h2 className="font-display text-lg font-bold text-[#2b1f3d]">Custom User UID</h2>
+          <p className="text-xs text-[#6e6082]">
+            Search any user and change their UID to any custom text (e.g. KING, VIP_1, STAR777).
+          </p>
+        </div>
+
+        <form
+          onSubmit={e => {
+            e.preventDefault()
+            search(query)
+          }}
+          className="flex gap-2"
+        >
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9c8cb3]" />
+            <input
+              className="field pl-10"
+              placeholder="Search by name or current UID"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+            />
+          </div>
+          <button className="btn-sm shrink-0" type="submit" disabled={loading}>
+            Search
+          </button>
+        </form>
+
+        {selected && (
+          <div className="space-y-3 rounded-2xl border border-[#f9a8d4] bg-[#fdf2f8] p-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-display text-sm font-bold text-[#2b1f3d]">
+                  {selected.name}
+                </p>
+                <p className="font-mono text-xs text-[#db2777]">Current UID: {selected.uid}</p>
+              </div>
+              <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold capitalize text-[#6e6082]">
+                {selected.role}
+              </span>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                className="field flex-1 font-mono"
+                maxLength={24}
+                placeholder="Enter new custom UID text (1–24 chars)"
+                value={newUid}
+                onChange={e => setNewUid(e.target.value)}
+              />
+              <button
+                className="btn shrink-0 sm:w-auto"
+                disabled={busy || !newUid.trim() || newUid.trim() === String(selected.uid)}
+                onClick={saveUid}
+              >
+                <Hash className="h-4 w-4" />
+                {busy ? 'Saving…' : 'Save UID'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="ms-glass divide-y divide-[#f2e8fc]">
+        {loading && <p className="p-6 text-center text-xs text-[#6e6082]">Loading users…</p>}
+        {!loading && rows.length === 0 && (
+          <p className="p-8 text-center text-xs text-[#6e6082]">No users found</p>
+        )}
+        {!loading &&
+          rows.map(u => {
+            const active = selected?.id === u.id
+            return (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => {
+                  setSelected(u)
+                  setNewUid(String(u.uid ?? ''))
+                  say('')
+                }}
+                className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition ${
+                  active ? 'bg-[#fdf2f8]' : 'hover:bg-[#faf5ff]'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <img
+                    src={u.avatar_url || '/logo.png'}
+                    alt=""
+                    className="h-9 w-9 shrink-0 rounded-full object-cover"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-[#2b1f3d]">{u.name}</p>
+                    <p className="font-mono text-xs text-[#6e6082]">
+                      UID: <span className="font-bold text-[#db2777]">{u.uid}</span> · Lv.{u.level || 1}
+                    </p>
+                  </div>
+                </div>
+                <span className="shrink-0 text-xs font-bold text-[#ec4899]">
+                  {active ? 'Editing' : 'Edit'}
+                </span>
+              </button>
+            )
+          })}
+      </div>
     </div>
   )
 }
@@ -892,9 +1088,12 @@ function Leaders({ rpc, say }) {
         }))
       )
     } else {
-      let query = db.from('profiles').select('id, uid, name, avatar_url, level, coins').limit(8)
-      query = isNum ? query.eq('uid', +q) : query.ilike('name', `%${q}%`)
-      const { data, error } = await query
+      const safe = q.trim().replace(/[,()]/g, '')
+      const { data, error } = await db
+        .from('profiles')
+        .select('id, uid, name, avatar_url, level, coins')
+        .or(`uid.ilike.%${safe}%,name.ilike.%${safe}%`)
+        .limit(8)
       if (error) return say(error.message)
       setResults(
         (data || []).map(p => ({
@@ -918,7 +1117,7 @@ function Leaders({ rpc, say }) {
     // Also sync legacy monthly_leaders RPC for Rank #1 monthly badges
     if (period === 'monthly' && ['gifter', 'charm', 'recharger'].includes(cat)) {
       const legacyCat = cat === 'recharger' ? 'seller' : cat === 'charm' ? 'vip' : 'gifter'
-      const topUid = clean[0]?.uid ? Number(clean[0].uid) : null
+      const topUid = clean[0]?.uid ? String(clean[0].uid) : null
       await db.rpc('set_leader', { p_cat: legacyCat, p_uid: topUid })
     }
     setEntries(clean)

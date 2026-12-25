@@ -382,7 +382,7 @@ function TxHistory({ me }) {
         setRows(data || [])
         setLoading(false)
       })
-  }, [me.id])
+  }, [me.id, me.coins])
 
   const received = rows.filter(r => Number(r.amount) > 0).reduce((s, r) => s + Number(r.amount), 0)
   const spent = rows.filter(r => Number(r.amount) < 0).reduce((s, r) => s + Math.abs(Number(r.amount)), 0)

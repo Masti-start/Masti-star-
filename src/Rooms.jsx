@@ -145,12 +145,12 @@ export default function Rooms({
       const isNum = /^\d+$/.test(term)
       if (mode === 'people') {
         setFound(undefined)
-        let query = db
+        const safe = term.replace(/[,()]/g, '')
+        const { data, error } = await db
           .from('profiles')
           .select('id, uid, name, avatar_url, level, country, badge')
+          .or(`uid.ilike.%${safe}%,name.ilike.%${safe}%`)
           .limit(12)
-        query = isNum ? query.eq('uid', +term) : query.ilike('name', `%${term}%`)
-        const { data, error } = await query
         if (error) return setMsg(error.message)
         setFoundUsers(data || [])
         setMsg(data?.length ? '' : 'No person found with that ID or name')
