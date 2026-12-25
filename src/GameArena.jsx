@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { db } from './supabase'
 import { emitCoinAnim, fmtCoins } from './CoinFX'
+import CarromBoard from './CarromBoard'
 
 export const STAKES = [
   { label: 'Free', value: 0 },
@@ -33,6 +34,7 @@ export const STAKES = [
 ]
 
 const GAME_NAMES = {
+  carrom: '1v1 Live Carrom',
   run: 'Temple Run Battle',
   ludo: 'Ludo Number Challenge',
 }
@@ -322,6 +324,7 @@ export default function GameArena({
 }) {
   const gameLabel = GAME_NAMES[kind] || kind
   const isLudo = kind === 'ludo'
+  const isCarrom = kind === 'carrom'
   const matchSeconds = isLudo ? LUDO_MATCH_SECONDS : MATCH_SECONDS
   const [lobbyId] = useState(
     () => incomingInvite?.lobbyId || `g-${kind}-${Date.now()}-${Math.floor(Math.random() * 999)}`
@@ -339,6 +342,7 @@ export default function GameArena({
       paid: 0,
       score: 0,
       ready: !incomingInvite,
+      color: !incomingInvite ? 'white' : 'black',
     },
   ])
   const [inviteTab, setInviteTab] = useState(roomMembers?.length ? 'room' : 'followers')
@@ -349,11 +353,17 @@ export default function GameArena({
   const [callCountdown, setCallCountdown] = useState(0)
   const [msg, setMsg] = useState('')
   const [payoutDone, setPayoutDone] = useState(false)
+  const [carromWinnerColor, setCarromWinnerColor] = useState(null)
+  const [lobbyFullRejected, setLobbyFullRejected] = useState(false)
 
   const chRef = useRef(null)
   const inviteChRef = useRef(null)
   const paidRef = useRef(false)
   const endStartedRef = useRef(false)
+  const playersRef = useRef(players)
+  useEffect(() => {
+    playersRef.current = players
+  }, [players])
 
   // Load followers for Invite panel
   useEffect(() => {
@@ -393,8 +403,27 @@ export default function GameArena({
         setPlayers(prev => {
           const exists = prev.find(x => x.id === payload.id)
           if (exists) return prev.map(x => (x.id === payload.id ? { ...x, ...payload } : x))
-          return [...prev, payload]
+          // Strict 1 vs 1 Carrom cap: NEVER allow a 3rd player to enter!
+          if (isCarrom && prev.length >= 2) return prev
+          const assignedColor = isCarrom ? (prev.length === 0 ? 'white' : 'black') : payload.color
+          const next = [...prev, { ...payload, color: assignedColor }]
+          if (isCarrom && next.length >= 2) {
+            chRef.current?.send({
+              type: 'broadcast',
+              event: 'carrom_full',
+              payload: { players: next },
+            })
+          }
+          return next
         })
+      })
+      .on('broadcast', { event: 'carrom_full' }, ({ payload }) => {
+        if (!isCarrom || !Array.isArray(payload?.players)) return
+        const amInside = payload.players.some(p => p.id === me.id)
+        if (!amInside && !paidRef.current) {
+          setLobbyFullRejected(true)
+          setMsg('Match Full! 1 vs 1 Carrom already has 2 players.')
+        }
       })
       .on('broadcast', { event: 'stake' }, ({ payload }) => {
         if (typeof payload?.stake === 'number') setStake(payload.stake)
@@ -404,16 +433,34 @@ export default function GameArena({
         if (!payload?.id) return
         setPlayers(prev => prev.map(x => (x.id === payload.id ? { ...x, score: payload.score } : x)))
       })
-      .on('broadcast', { event: 'finish' }, () => triggerEndCountdown())
+      .on('broadcast', { event: 'finish' }, ({ payload }) => {
+        if (payload?.winnerColor) setCarromWinnerColor(payload.winnerColor)
+        triggerEndCountdown()
+      })
       .subscribe()
 
     const invCh = db.channel('ms-game-invites').subscribe()
     chRef.current = ch
     inviteChRef.current = invCh
 
-    // If accepting an invite, immediately join & deduct stake into the pool!
+    // If accepting an invite, verify 1v1 slot via DB for Carrom before deducting coins!
     if (incomingInvite && !paidRef.current) {
-      handlePayAndJoin(Number(incomingInvite.stake || 0))
+      if (isCarrom) {
+        db.from('game_lobby_players')
+          .select('user_id', { count: 'exact', head: true })
+          .eq('lobby_id', lobbyId)
+          .eq('accepted', true)
+          .then(({ count }) => {
+            if ((count || 0) >= 2) {
+              setLobbyFullRejected(true)
+              setMsg('Match Full! 1 vs 1 Carrom already has 2 players.')
+            } else {
+              handlePayAndJoin(Number(incomingInvite.stake || 0))
+            }
+          }, () => handlePayAndJoin(Number(incomingInvite.stake || 0)))
+      } else {
+        handlePayAndJoin(Number(incomingInvite.stake || 0))
+      }
     } else if (isHost) {
       db.rpc('game_create_lobby', {
         p_id: lobbyId,
@@ -430,7 +477,12 @@ export default function GameArena({
   }, [lobbyId])
 
   const handlePayAndJoin = async amt => {
-    if (paidRef.current) return
+    if (paidRef.current || lobbyFullRejected) return
+    if (isCarrom && playersRef.current.length >= 2 && !playersRef.current.some(p => p.id === me.id)) {
+      setLobbyFullRejected(true)
+      setMsg('Match Full! 1 vs 1 Carrom already has 2 players.')
+      return
+    }
     if (amt > 0 && Number(me.coins || 0) < amt) {
       setMsg(`Need ${fmtCoins(amt)} coins to join this match`)
       return
@@ -448,6 +500,7 @@ export default function GameArena({
       paid: amt,
       score: 0,
       ready: true,
+      color: isHost ? 'white' : 'black',
     }
     setPlayers(prev => {
       const idx = prev.findIndex(x => x.id === me.id)
@@ -563,9 +616,9 @@ export default function GameArena({
     startCountdown()
   }
 
-  // 5-minute match countdown timer
+  // Timed match countdown (Carrom has NO time limit!)
   useEffect(() => {
-    if (phase !== 'playing') return
+    if (phase !== 'playing' || isCarrom) return
     const iv = window.setInterval(() => {
       setTimeLeft(prev => {
         if (prev <= 1) {
@@ -577,7 +630,7 @@ export default function GameArena({
       })
     }, 1000)
     return () => clearInterval(iv)
-  }, [phase])
+  }, [phase, isCarrom])
 
   const triggerEndCountdown = () => {
     if (endStartedRef.current) return
@@ -596,15 +649,32 @@ export default function GameArena({
     }, 850)
   }
 
+  const handleCarromWin = winColor => {
+    setCarromWinnerColor(winColor)
+    chRef.current?.send({ type: 'broadcast', event: 'finish', payload: { winnerColor: winColor } })
+    triggerEndCountdown()
+  }
+
   const handleMyScore = newScore => {
     setPlayers(prev => prev.map(x => (x.id === me.id ? { ...x, score: newScore } : x)))
     chRef.current?.send({ type: 'broadcast', event: 'score', payload: { id: me.id, score: newScore } })
   }
 
-  const ranked = useMemo(
-    () => [...players].sort((a, b) => (b.score || 0) - (a.score || 0)),
-    [players]
-  )
+  const whitePlayer = players.find(p => p.color === 'white') || players[0]
+  const blackPlayer = players.find(p => p.color === 'black') || players[1]
+  const myCarromColor = isHost ? 'white' : 'black'
+  const carromFull = isCarrom && players.length >= 2
+
+  const ranked = useMemo(() => {
+    if (isCarrom && carromWinnerColor) {
+      return [...players].sort((a, b) => {
+        const aw = a.color === carromWinnerColor ? 1 : 0
+        const bw = b.color === carromWinnerColor ? 1 : 0
+        return bw - aw
+      })
+    }
+    return [...players].sort((a, b) => (b.score || 0) - (a.score || 0))
+  }, [players, isCarrom, carromWinnerColor])
   const winner = ranked[0]
   const totalPool = useMemo(
     () => players.reduce((s, p) => s + Number(p.paid || 0), 0),
@@ -738,26 +808,37 @@ export default function GameArena({
           )}
         </div>
 
-        {kind === 'ludo' ? (
+        {isCarrom ? (
+          <CarromBoard
+            myColor={myCarromColor}
+            whitePlayer={whitePlayer}
+            blackPlayer={blackPlayer}
+            channelRef={chRef}
+            onWin={handleCarromWin}
+            onForfeit={handleCarromWin}
+          />
+        ) : kind === 'ludo' ? (
           <LudoActionBoard timeLeft={timeLeft} onScore={handleMyScore} />
         ) : (
           <CoinActionBoard kind={kind} timeLeft={timeLeft} onScore={handleMyScore} />
         )}
 
-        {/* Live Mini Leaderboard */}
-        <div className="rounded-2xl border border-white/10 bg-black/90 p-3 text-white">
-          <p className="mb-1.5 text-[10px] font-bold tracking-wider text-amber-300">LIVE SCORES</p>
-          <div className="flex gap-2 overflow-x-auto no-scrollbar">
-            {ranked.map((p, i) => (
-              <span
-                key={p.id}
-                className="shrink-0 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-mono text-[11px] font-bold tabular-nums"
-              >
-                #{i + 1} {p.name}: <span className="text-[#fde047]">{p.score}</span>
-              </span>
-            ))}
+        {/* Live Mini Leaderboard (non-Carrom games) */}
+        {!isCarrom && (
+          <div className="rounded-2xl border border-white/10 bg-black/90 p-3 text-white">
+            <p className="mb-1.5 text-[10px] font-bold tracking-wider text-amber-300">LIVE SCORES</p>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar">
+              {ranked.map((p, i) => (
+                <span
+                  key={p.id}
+                  className="shrink-0 rounded-full border border-white/15 bg-white/10 px-3 py-1 font-mono text-[11px] font-bold tabular-nums"
+                >
+                  #{i + 1} {p.name}: <span className="text-[#fde047]">{p.score}</span>
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     )
   }
@@ -769,22 +850,39 @@ export default function GameArena({
         <div>
           <h3 className="font-display text-lg font-bold text-[#fde68a]">{gameLabel}</h3>
           <p className="text-[11px] font-semibold text-white/65">
-            {isLudo
-              ? '20s Match · Max 10 Rolls · Unlimited Players'
-              : roomId
-                ? 'Voice stays connected while playing'
-                : 'Multiplayer Coin Battle · 5 min'}
+            {isCarrom
+              ? '1 vs 1 · 11 White / 11 Black / 1 Red · No Time Limit'
+              : isLudo
+                ? '20s Match · Max 10 Rolls · Unlimited Players'
+                : roomId
+                  ? 'Voice stays connected while playing'
+                  : 'Multiplayer Coin Battle · 5 min'}
           </p>
         </div>
       </div>
 
-      {/* Ludo-ONLY: Call Players Global Broadcast (unlimited players, 5s accept window!) */}
-      {isLudo && isHost && (
+      {/* Full 1v1 Reject Notice */}
+      {lobbyFullRejected && (
+        <div className="space-y-2 rounded-2xl border border-rose-400/60 bg-rose-950/60 p-4 text-center">
+          <p className="font-display text-sm font-bold text-rose-200">
+            Match Full · 1 vs 1 Only
+          </p>
+          <p className="text-xs text-rose-100/80">
+            Two players have already joined this Carrom game. No coins were deducted.
+          </p>
+          <button onClick={onExit} className="btn-danger mx-auto w-auto px-5">
+            Leave
+          </button>
+        </div>
+      )}
+
+      {/* Ludo & Carrom: Call Players Global Broadcast */}
+      {(isLudo || isCarrom) && isHost && !lobbyFullRejected && (
         <button
           type="button"
           onClick={callAllPlayers}
-          disabled={callCountdown > 0}
-          className="relative flex w-full cursor-pointer items-center justify-between gap-3 overflow-hidden rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-[#5b1475] via-[#a21caf] to-[#d97706] px-4 py-3 text-left text-white shadow-[0_0_24px_rgba(245,158,11,0.4)] transition-transform active:scale-[0.98] disabled:opacity-85"
+          disabled={callCountdown > 0 || carromFull}
+          className="relative flex w-full cursor-pointer items-center justify-between gap-3 overflow-hidden rounded-2xl border-2 border-amber-300/80 bg-gradient-to-r from-[#5b1475] via-[#a21caf] to-[#d97706] px-4 py-3 text-left text-white shadow-[0_0_24px_rgba(245,158,11,0.4)] transition-transform active:scale-[0.98] disabled:opacity-80"
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/20">
@@ -792,17 +890,46 @@ export default function GameArena({
             </span>
             <div className="min-w-0">
               <p className="font-display text-sm font-bold text-white">
-                {callCountdown > 0 ? `Calling Players… ${callCountdown}s` : 'Call Players'}
+                {carromFull
+                  ? '2/2 Players Ready!'
+                  : callCountdown > 0
+                    ? `Calling Players… ${callCountdown}s`
+                    : 'Call Players'}
               </p>
               <p className="truncate text-[11px] font-medium text-amber-100">
-                Invite all online users · 5s to accept · No player limit
+                {isCarrom
+                  ? 'Broadcast to all · First 1 to accept joins (1 vs 1)'
+                  : 'Invite all online users · 5s to accept · No player limit'}
               </p>
             </div>
           </div>
           <span className="shrink-0 rounded-full bg-[#fef08a] px-3 py-1 font-mono text-[11px] font-extrabold text-[#2b1500]">
-            {callCountdown > 0 ? `${callCountdown}s` : 'ALL'}
+            {carromFull ? 'FULL' : callCountdown > 0 ? `${callCountdown}s` : isCarrom ? '1v1' : 'ALL'}
           </span>
         </button>
+      )}
+
+      {/* Carrom 1v1 Color Assignment Chips (Host = White, Challenger = Black) */}
+      {isCarrom && !lobbyFullRejected && (
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { label: 'White (Host)', p: whitePlayer, dot: 'from-white to-[#d6bc8e] border-amber-200' },
+            { label: 'Black (Opponent)', p: blackPlayer, dot: 'from-[#645c70] to-[#120e17] border-white/40' },
+          ].map(slot => (
+            <div
+              key={slot.label}
+              className="flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/5 p-2.5"
+            >
+              <span className={`h-7 w-7 shrink-0 rounded-full border-2 bg-gradient-to-br ${slot.dot}`} />
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold text-white/60">{slot.label}</p>
+                <p className="truncate text-xs font-bold text-white">
+                  {slot.p ? slot.p.name : 'Waiting…'}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
 
       {/* Prize Pool Vault */}

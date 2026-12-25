@@ -145,7 +145,7 @@ const ATOZ_FEATURES = [
   {
     Icon: Gamepad2,
     title: 'Multiplayer Game Arena',
-    desc: 'Play Temple Run Battle & Ludo Number Challenge with live voice active and real stake Prize Pools.',
+    desc: 'Play 1v1 Live Carrom, Temple Run Battle & Ludo Number Challenge with live voice active and real stake Prize Pools.',
     tag: 'Games',
   },
   {
@@ -750,8 +750,8 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                 )}
               </div>
               <p className="text-xs text-white/75">
-                <strong>Temple Run Battle & Ludo Number Challenge</strong> follow these multiplayer
-                rules:
+                <strong>1v1 Live Carrom, Temple Run Battle & Ludo Number Challenge</strong> follow
+                these multiplayer rules:
               </p>
 
               <div className="space-y-2">
@@ -759,8 +759,9 @@ export default function RulesBoard({ me, onBack, onOpenWallet, onOpenGames }) {
                   ['1. Invite Players', 'Invite from Room Members (+ & Invite All), Followers (tap a user to invite their followers too), or broadcast to World Chat.'],
                   ['2. Choose Stake Tier', 'Pick any stake from Free up to 100B coins before starting.'],
                   ['3. 5-Second Popup (✓ / ×)', 'Invited players get a 5-second prompt. Accepting moves the stake into the Prize Pool while room voice stays live.'],
-                  ['4. Start & Match Timer', 'Host taps Start → 3 → 2 → 1 → GO! → 5-minute match for racing games (20s & max 10 rolls for Ludo).'],
-                  ['5. End & 70% Payout', 'When time ends (or host clicks Finish) → 3 → 2 → 1 → Winner Scoreboard. Winner takes 70% of the Prize Pool (30% fee deducted).'],
+                  ['4. Start & Match Timer', 'Host taps Start → 3 → 2 → 1 → GO! → 5-minute match for Temple Run, 20s (max 10 rolls) for Ludo, and NO time limit for Carrom.'],
+                  ['5. End & 70% Payout', 'When the match ends → 3 → 2 → 1 → Winner Scoreboard. Winner takes 70% of the Prize Pool (30% fee deducted).'],
+                  ['Carrom · 1 vs 1 Rules', '11 White (Host) vs 11 Black (Challenger) + 1 Red Queen + 1 Striker. First opponent to accept locks the match (max 2 players). After pocketing Red, you must confirm it by pocketing your own coin on the next shot or Red returns to center. Foul (pocketed striker) returns 1 coin.'],
                   ['Ludo · Call Players', 'Ludo has a Call Players button that broadcasts to every online user with no player limit — anyone who accepts within 5s joins!'],
                 ].map(([title, desc]) => (
                   <div key={title} className="rounded-2xl border border-white/10 bg-black/45 p-3">

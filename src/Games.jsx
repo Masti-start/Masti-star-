@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { ArrowLeft, Dice5, Footprints } from 'lucide-react'
+import { ArrowLeft, Dice5, Footprints, Target } from 'lucide-react'
 import GameArena from './GameArena'
 
 export default function Games({
@@ -11,7 +11,9 @@ export default function Games({
   onBalanceChange,
 }) {
   const [game, setGame] = useState(
-    incomingInvite?.kind === 'ludo' || incomingInvite?.kind === 'run'
+    incomingInvite?.kind === 'ludo' ||
+      incomingInvite?.kind === 'run' ||
+      incomingInvite?.kind === 'carrom'
       ? incomingInvite.kind
       : null
   )
@@ -47,6 +49,7 @@ export default function Games({
   }
 
   const list = [
+    ['carrom', '1v1 Live Carrom', '1v1 · 11W/11B/Red · No time limit', Target, 'from-amber-500 via-orange-600 to-rose-700'],
     ['run', 'Temple Run Battle', '5 min · Dodge & grab gold coins', Footprints, 'from-emerald-400 to-teal-500'],
     ['ludo', 'Ludo Number Challenge', '20s · Max 10 rolls · Call Players', Dice5, 'from-violet-500 to-fuchsia-500'],
   ]
